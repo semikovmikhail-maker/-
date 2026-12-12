@@ -128,6 +128,7 @@ body.touch #wanted{top:58px;font-size:16px}
 
 <div class="panel" id="start">
  <div class="box">
+  <div id="upd" style="display:none;background:#2f6a3a;border:3px solid #111;padding:10px;margin-bottom:12px;text-align:center;font-weight:bold"></div>
   <h1>ДВОР</h1>
   <h2>советский городок</h2>
   <p>Ты просыпаешься в своей квартире №47. Мама оставила денег — сходи в «Продукты» за шаурмой. Только осторожно: у гаражей трутся гопники, а по двору ходит милиция. У гаражей ждёт Михалыч — у него есть для тебя дела. На заводе можно подработать: проходная в Заводском районе. Машину можно купить на авторынке у Гриши. Район большой: Заводской, Хрущёвки, Частный сектор, Школа и Рынок — карта на M. И берегись: иногда толпа гопников с криком «АЙДА!» несётся через все районы.</p>
@@ -1244,6 +1245,15 @@ function mpImg(e){if(e.car)return CT[e.car].img;if(!e.type||!e.type.side)return 
 function openChat(){if(!MP.room){say('','Чат работает, когда игра открыта по ссылке Claude.',2.5);return}const b=document.getElementById('chatbox'),i=document.getElementById('chatin');b.style.display='block';i.value='';setTimeout(()=>i.focus(),30)}
 {const i=document.getElementById('chatin');i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){const t=i.value.replace(/[\u0000-\u001f]/g,'').trim().slice(0,80);if(t){MP.chat={n:++MP.chatN,t};MP.sendT=0;say('💬 '+escH(MP.nick)+' (ты)',escH(t),4)}document.getElementById('chatbox').style.display='none';i.blur();if(!isTouch)cv.requestPointerLock()}if(e.key==='Escape'){document.getElementById('chatbox').style.display='none';i.blur()}});}
 mpInit();
+
+// ================= ОБНОВЛЕНИЯ =================
+const GAME_VERSION=10;
+const PAGES_URL='https://semikovmikhail-maker.github.io/-/';
+(function(){const h=location.hostname||'';if(!(location.protocol==='file:'||h.endsWith('github.io')))return;
+ try{fetch('https://raw.githubusercontent.com/semikovmikhail-maker/-/main/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{const nv=+v.version||0;if(nv<=GAME_VERSION)return;
+  const b=document.getElementById('upd');b.style.display='block';
+  if(location.protocol==='file:'){b.innerHTML='Вышла новая версия игры! <a href="'+PAGES_URL+'" style="color:#ffd84a">Играть в новой версии →</a>'}
+  else{b.innerHTML='Вышла новая версия! <a href="#" id="updgo" style="color:#ffd84a">Обновить</a>';document.getElementById('updgo').onclick=e=>{e.preventDefault();location.replace(location.pathname+'?v='+nv)}}}).catch(()=>{})}catch(e){}})();
 // ================= ЦИКЛ =================
 let last=performance.now();
 function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(started&&!paused&&!inShop)update(dt);render();requestAnimationFrame(loop)}

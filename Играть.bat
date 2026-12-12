@@ -1,2 +1,3 @@
 @echo off
-start "" "%~dp0index.html"
+rem Открывает самую свежую версию игры из интернета
+start "" "https://semikovmikhail-maker.github.io/-/"
