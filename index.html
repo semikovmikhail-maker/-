@@ -41,7 +41,13 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Cour
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .25s}
 .panel{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72)}
 .box{background:#2b2620;border:4px solid #111;box-shadow:0 0 0 4px #7a6440,0 10px 40px #000;padding:26px 34px;min-width:min(420px,90vw);max-width:640px;max-height:92vh;overflow:auto;box-sizing:border-box}
-html,body{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{touch-action:none;}
+.panel,.box{touch-action:pan-y}.box{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.startbtns{position:sticky;top:-26px;z-index:2;background:#2b2620;padding:4px 0 10px;margin:0 -4px;box-shadow:0 8px 10px -8px #000}
+.startbtns .btn{margin-top:8px}
+body.touch .keys{display:none}
+body.touch .startbtns{display:flex;gap:6px;flex-wrap:wrap}body.touch .startbtns .btn{flex:1;min-width:130px;padding:10px 6px;font-size:17px}
+html,body{overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #touch{position:fixed;inset:0;display:none;z-index:3}
 body.touch #touch{display:block}
 #joyBase{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.35);display:none;pointer-events:none}
@@ -149,6 +155,7 @@ body.touch #wanted{top:58px;font-size:16px}
   <div id="upd" style="display:none;background:#2f6a3a;border:3px solid #111;padding:10px;margin-bottom:12px;text-align:center;font-weight:bold"></div>
   <h1>ДВОР</h1>
   <h2>советский городок</h2>
+  <div class="startbtns"><button class="btn" id="cont" style="display:none">ПРОДОЛЖИТЬ</button><button class="btn" id="play">НОВАЯ ИГРА</button><button class="btn gray" id="gfxbtn">⚙ ГРАФИКА</button></div>
   <p>Ты просыпаешься в своей квартире №47. Мама оставила денег — сходи в «Продукты» за шаурмой. Только осторожно: у гаражей трутся гопники, а по двору ходит милиция. У гаражей ждёт Михалыч — у него есть для тебя дела. На заводе можно подработать: проходная в Заводском районе. Машину можно купить на авторынке у Гриши. Район большой: Заводской, Хрущёвки, Частный сектор, Школа и Рынок — карта на M. И берегись: иногда толпа гопников с криком «АЙДА!» несётся через все районы.</p>
   <div class="keys">
    <span>W A S D</span><span>ходить</span>
@@ -180,9 +187,7 @@ body.touch #wanted{top:58px;font-size:16px}
   </div>
   <p id="claudemp" style="display:none;color:#9fe08a">По ссылке Claude мультиплеер включается сам (друга надо пригласить через «Поделиться»). Игра по порту — на сайте semikovmikhail-maker.github.io/-/</p>
   <p id="mobhelp" style="color:#9fe08a">На телефоне: левым пальцем ходи (джойстик), правым — крути камеру. Кнопки справа: 👊 удар/выстрел, E — действие, 🔫 оружие, 🏃 бег, 🚗 телепорт к машине. Еду ешь касанием по слоту внизу.</p>
-  <button class="btn gray" id="gfxbtn">⚙ ГРАФИКА</button>
-  <button class="btn" id="cont" style="display:none">ПРОДОЛЖИТЬ</button>
-  <button class="btn" id="play">НОВАЯ ИГРА</button>
+
  </div>
 </div>
 
@@ -781,7 +786,7 @@ function spawnCoin(){const m=MAPS.street;for(let k=0;k<50;k++){const x=4.5+Math.
 const cv=document.getElementById('game');
 function lockPtr(){try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}}const ctx=cv.getContext('2d');
 let W=320,H=200,low,lctx,img,buf,hitD,hitT,hitN,skyU;const FOVK=0.66;
-const GFX={q:'mid',time:'auto',fps:false};try{Object.assign(GFX,JSON.parse(localStorage.getItem('dvor_gfx')||'{}'))}catch(e){}
+const GFX={q:(('ontouchstart' in window)||navigator.maxTouchPoints>0)?'low':'mid',time:'auto',fps:false};try{Object.assign(GFX,JSON.parse(localStorage.getItem('dvor_gfx')||'{}'))}catch(e){}
 const QH={low:140,mid:200,high:270,ultra:360};let OW=320,oc=null,octx=null;
 const DAY={t:0.38};let DAYL=1;
 const STARS=new Uint8Array(512*100);for(let i=0;i<260;i++)STARS[((Math.random()*70)|0)*512+((Math.random()*512)|0)]=1;
@@ -1669,7 +1674,7 @@ document.getElementById('netport').addEventListener('keydown',e=>{e.stopPropagat
 if(window.claude&&typeof window.claude.use==='function'){document.getElementById('netbox').style.display='none';document.getElementById('claudemp').style.display='block'}
 
 // ================= ОБНОВЛЕНИЯ =================
-const GAME_VERSION=18;
+const GAME_VERSION=19;
 const PAGES_URL='https://semikovmikhail-maker.github.io/-/';
 (function(){const h=location.hostname||'';if(!(location.protocol==='file:'||h.endsWith('github.io')))return;
  try{fetch('https://raw.githubusercontent.com/semikovmikhail-maker/-/main/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{const nv=+v.version||0;if(nv<=GAME_VERSION)return;
