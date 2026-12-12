@@ -145,6 +145,7 @@ body.touch #wanted{top:58px;font-size:16px}
 <div class="hud" id="inv"></div>
 <div class="hud" id="vig"></div>
 <div id="fade"></div>
+<div id="scare" style="position:fixed;inset:0;z-index:60;background:#000;display:none;align-items:center;justify-content:center;animation:shake .06s infinite"><img id="scareimg" style="height:100vh;image-rendering:pixelated"></div><style>@keyframes shake{0%{transform:translate(8px,-6px) scale(1.05)}50%{transform:translate(-10px,7px) scale(1.12)}100%{transform:translate(5px,9px) scale(1.08)}}</style>
 <div id="touch"><div id="joyHint">ходить<br>(тяни)</div><div id="joyBase"><div id="joyKnob"></div></div>
  <div class="tb" id="tbAtk">👊</div><div class="tb" id="tbUse">E</div><div class="tb" id="tbQ">🔫</div><div class="tb" id="tbRun">🏃</div><div class="tb" id="tbMap">🗺</div><div class="tb" id="tbPause">⏸</div><div class="tb" id="tbSave">💾</div><div class="tb" id="tbCar">🚗</div><div class="tb" id="tbChat">💬</div><div class="tb" id="tbRadio">🎵</div></div>
 <div id="rotate">Поверни телефон горизонтально 📱↻</div>
@@ -600,6 +601,13 @@ const tBrick=tdef({h:2,t0:T.brick});
 const tShopA=tdef({h:2,t0:T.shopWin,t1:T.sign[0]}),tShopB=tdef({h:2,t0:T.shopDoor,t1:T.sign[1],use:{label:'Зайти в «Продукты»',go:['shop',4.5,5.3,-Math.PI/2]}}),tShopC=tdef({h:2,t0:T.shopWin,t1:T.sign[2]});
 const GARAGE_SAY=['Закрыто. Это гараж дяди Вити.','Из гаража пахнет бензином и солёными огурцами.','На двери мелом: «НЕ ПАРКОВАТЬСЯ!»','Заперто на огромный амбарный замок.','Внутри кто-то стучит молотком и ругается на карбюратор.','Ворота не поддаются. Приржавели.'];
 const tGar=T.garage.map((t,k)=>tdef({h:0.88,t0:t,use:{label:'Гараж №'+(31+k),say:['',GARAGE_SAY[k%GARAGE_SAY.length]]}}));
+
+// --- приоткрытый гараж №44 и бесконечные гаражи
+T.garOpen=tex(64,64,x=>{x.drawImage(T.garage[13].c,0,0);R(x,'#050505',5,46,54,18);for(let i=5;i<59;i++)R(x,'rgba(255,240,180,'+(0.05+Math.random()*0.05)+')',i,61,1,3);R(x,'#2a2a2a',5,44,54,2)},0);
+T.scrawl=['ВЫХОДА НЕТ','НЕ ОГЛЯДЫВАЙСЯ','ОН ИДЁТ','ГАРАЖ №44','БЕГИ','ТЫ ТУТ НЕ ОДИН'].map(w=>tex(64,64,x=>{R(x,'#7a7870',0,0,64,64);noise(x,22);for(let y=4;y<64;y+=8){const off=(y/8)%2?8:0;for(let xx=-16;xx<64;xx+=16)R(x,'rgba(0,0,0,.12)',xx+off,y,15,1)}crisp(x,w,32,30,'bold 8px Arial,sans-serif','#7a1010');for(let i=0;i<5;i++)R(x,'#5a0808',(10+rnd()*44)|0,34+(rnd()*20|0),1,3+(rnd()*6|0))}));
+F.oil=tex(64,64,x=>{R(x,'#3a3a3c',0,0,64,64);noise(x,26);for(let i=0;i<4;i++)ell(x,'rgba(10,10,14,.55)',(rnd()*64)|0,(rnd()*64)|0,(4+rnd()*8)|0,(2+rnd()*4)|0)});
+F.bkCeil=tex(64,64,x=>{R(x,'#4a4844',0,0,64,64);noise(x,14);R(x,'#3a3834',0,30,64,4);R(x,'#d8d4b0',18,10,28,5);R(x,'#fffbe0',20,11,24,2)});
+const tGarOpen=tdef({h:0.88,t0:T.garOpen,use:{label:'Гараж №44 приоткрыт... Заглянуть внутрь',garaj:true}});
 const tGarBack=tdef({h:0.88,t0:T.garageBack});
 {
  const SW=130,SH=92;const g=[];for(let y=0;y<SH;y++)g.push(Array(SW).fill(' '));
@@ -641,7 +649,7 @@ const tGarBack=tdef({h:0.88,t0:T.garageBack});
  MAPS.street=makeMap({name:'Двор',rows,walls:{F:tFence,P:tPanel,p:tEntr1,q:tEntr2,H:tTallA,J:tTallB,R:tBrick,A:tShopA,B:tShopB,C:tShopC,G:tGar[0],g:tGarBack,Z:tFac,'1':tFacS[0],'2':tFacS[1],'3':tFacS[2],Y:tWare,K:tSch,Q:tSchDoor,'4':tSchS[0],'5':tSchS[1],'6':tSchS[2],V:tWFence,O:tWoodP,D:tFacDoor,'7':tVokS[0],'8':tVokS[1],'9':tVokS[2],U:tVokDoor,w:tWood[0],x:tWood[1],y:tWood[2]},
   floors:{'.':F.asphalt,',':F.grass,' ':F.grass,'_':F.dirt,'=':F.walk,f:F.field,l:F.line,r:F.rails},blockChars:'r',defFloor:F.asphalt,ceil:null,outFloor:F.grass,outCeil:null,
   fog:[196,206,214],fogDist:40,light:1,outdoor:true,steps:'out'});
- const m=MAPS.street;for(let k=0;k<20;k++)m.wall[27*m.w+5+k]=tGar[k];
+ const m=MAPS.street;for(let k=0;k<20;k++)m.wall[27*m.w+5+k]=tGar[k];m.wall[27*m.w+18]=tGarOpen;
 }
 
 const tRet=tdef({h:1,t0:T.door,use:{label:'Выйти на улицу',ret:true}});
@@ -797,6 +805,7 @@ function fm(c,t,k){let r=(c&255)*k,g=((c>>8)&255)*k,b=((c>>16)&255)*k;r+=(FR-r)*
 function entImg(e){
  if(e.kind==='cop'){if(e.state==='down')return e.down;if(e.flashT>0)return e.frames[2];return e.frames[e.moving?((gameTime*5|0)%2):0]}
  if(e.kind==='gunpick')return S.gunPick||S.ammo;
+ if(e.kind==='monster')return e.moving?S.monster[1+((gameTime*(MON.mode==='chase'?7:3)|0)%2)]:S.monster[0];
  if(e.state==='down'&&isCiv(e))return e.downImg||(e.downImg=lying(e.img||e.type.side));
  if(e.ped)return pedImg(e);
  if(e.kind==='mp')return mpImg(e);
@@ -808,7 +817,7 @@ function entImg(e){
  return e.img}
 function render(){
  const m=cur,dirX=Math.cos(P.a),dirY=Math.sin(P.a),plX=-dirY*FOVK,plY=dirX*FOVK;
- const hs=H/200;const hor=((H>>1)+P.pitch*hs)|0;const out=m.outdoor;const nA=out?(1-DAYL):0;const Lk=out?0.24+0.76*DAYL:1;
+ const hs=H/200;const hor=((H>>1)+P.pitch*hs)|0;const out=m.outdoor;const nA=out?(1-DAYL):0;let Lk=out?0.24+0.76*DAYL:1;if(m.flicker)Lk*=0.45*flick;
  FR=m.fog[0]+(14-m.fog[0])*nA*0.92;FG=m.fog[1]+(18-m.fog[1])*nA*0.92;FB=m.fog[2]+(38-m.fog[2])*nA*0.92;const fd2=m.fogDist*m.fogDist;const NR=FR,NG=FG,NB=FB;
  const mw=m.w,mh=m.h;
  // небо
@@ -937,7 +946,7 @@ function updCop(e,dt){
   const see=los(e.x,e.y,P.x,P.y);
   if(d>4.5||!see){const sp=2.3*dt;e.moving=moveEnt(cur,e,dx/d*sp,dy/d*sp,e.r)}else e.moving=false;
   pushOut(cur,e,e.r);e.shootT-=dt;
-  if(see&&d<11&&e.shootT<=0){e.shootT=1.0+Math.random()*0.8;e.flashT=0.18;SND.shot(d);
+  if(see&&d<11&&e.shootT<=0&&!P.bus){e.shootT=1.0+Math.random()*0.8;e.flashT=0.18;SND.shot(d);
    const ch=clamp(0.85-d*0.06,0.2,0.85)*(P.car?0.55:1);if(Math.random()<ch){P.hp-=8+(Math.random()*7|0);hurtFx()}}
   return}
  if(copVsGop(e,dt))return;
@@ -1201,6 +1210,56 @@ function drawPassDash(ct){const x=lctx;x.fillStyle='#141414';x.beginPath();x.mov
  x.fillStyle=ct.dash;x.beginPath();x.moveTo(0,H-30);x.quadraticCurveTo(W/2,H-46,W,H-30);x.lineTo(W,H);x.lineTo(0,H);x.fill();x.fillStyle='rgba(255,255,255,.12)';x.fillRect(0,H-31,W,1);
  x.fillStyle='#2a2a2a';x.fillRect(W/2+20,H-26,60,14);x.fillStyle='#3a3a3a';x.fillRect(W/2+24,H-23,52,8);
  const HL=HANDS.L,HR=HANDS.R;if(HL.img.complete){x.drawImage(HL.img,Math.round(W/2+HL.ox-20),Math.round(H+HL.oy+40))}if(HR.img.complete){x.drawImage(HR.img,Math.round(W/2+HR.ox+20),Math.round(H+HR.oy+40))}}
+
+// ================= БЕСКОНЕЧНЫЕ ГАРАЖИ =================
+const tBkGar=T.garage.map(t=>tdef({h:1,t0:t})),tBkBack=tdef({h:1,t0:T.garageBack}),tBkScr=T.scrawl.map(t=>tdef({h:1,t0:t}));
+T.bkExit=tex(64,64,x=>{x.drawImage(T.garage[2].c,0,0);R(x,'#0a2a10',14,14,36,14);R(x,'#3aff6a',16,16,32,10);crisp(x,'ВЫХОД',32,21,'bold 8px monospace','#062a10')},0);
+const tBkExit=tdef({h:1,t0:T.bkExit,use:{label:'ВЫХОД — выбраться отсюда!',go:['street',18.5,25.9,-Math.PI/2]}});
+{const R2=mulberry32(19840704);const CW=34,CH=34,GW=CW*2+1,GH=CH*2+1;const g=[];for(let y=0;y<GH;y++)g.push(Array(GW).fill('#'));
+ const vis=new Uint8Array(CW*CH);const st=[[0,0]];vis[0]=1;g[1][1]='.';
+ while(st.length){const [cx,cy]=st[st.length-1];const nb=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>{const nx=cx+dx,ny=cy+dy;return nx>=0&&ny>=0&&nx<CW&&ny<CH&&!vis[ny*CW+nx]});
+  if(!nb.length){st.pop();continue}const [dx,dy]=nb[(R2()*nb.length)|0];const nx=cx+dx,ny=cy+dy;vis[ny*CW+nx]=1;g[cy*2+1+dy][cx*2+1+dx]='.';g[ny*2+1][nx*2+1]='.';st.push([nx,ny])}
+ for(let i=0;i<700;i++){const x=1+((R2()*(GW-2))|0),y=1+((R2()*(GH-2))|0);if(g[y][x]==='#'&&((g[y][x-1]==='.'&&g[y][x+1]==='.')||(g[y-1][x]==='.'&&g[y+1][x]==='.')))g[y][x]='.'}
+ for(let i=0;i<16;i++){const x=2+((R2()*(GW-9))|0),y=2+((R2()*(GH-9))|0),w=2+((R2()*4)|0),h=2+((R2()*4)|0);for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)g[yy][xx]='.'}
+ // самая дальняя точка — выход
+ const dist=new Int32Array(GW*GH).fill(-1);const q=[[1,1]];dist[GW+1]=0;let far=[1,1];
+ while(q.length){const [x,y]=q.shift();const d=dist[y*GW+x];if(d>dist[far[1]*GW+far[0]])far=[x,y];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(g[ny][nx]==='.'&&dist[ny*GW+nx]<0){dist[ny*GW+nx]=d+1;q.push([nx,ny])}}}
+ for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const wx=far[0]+dx,wy=far[1]+dy;if(wx>0&&wy>0&&wx<GW-1&&wy<GH-1&&g[wy][wx]==='#'){g[wy][wx]='X';break}}
+ for(let i=0;i<40;i++){const x=1+((R2()*(GW-2))|0),y=1+((R2()*(GH-2))|0);if(g[y][x]==='#')g[y][x]='S'}
+ const walls=[];for(let i=0;i<20;i++)walls.push(tBkGar[i]);for(let i=0;i<8;i++)walls.push(tBkBack);
+ MAPS.garaj=makeMap({name:'Гаражи... (выхода нет?)',rows:g.map(r=>r.join('')),walls:{'#':walls,S:tBkScr,X:tBkExit},floors:{'.':F.oil},defFloor:F.oil,ceil:F.bkCeil,outFloor:F.oil,outCeil:F.bkCeil,fog:[4,4,3],fogDist:8,light:1,outdoor:false,steps:'in',flicker:true});
+ MAPS.garaj.id='garaj';MAPS.garaj.dist=dist;MAPS.garaj.far=far}
+S.monster=[0,1,2].map(f=>spr(34,72,x=>{const sk='#3a3a38',dk='#222220';
+ R(x,sk,11,2,12,14);R(x,dk,11,2,12,2);R(x,'#f4f4e8',13,7,3,2);R(x,'#f4f4e8',19,7,3,2);R(x,'#000',14,7,1,2);R(x,'#000',20,7,1,2);
+ R(x,'#000',12,11,10,3);for(let i=12;i<22;i+=2)R(x,'#e8e4d0',i,11,1,2);
+ R(x,sk,15,16,4,3);R(x,sk,10,19,14,22);R(x,dk,16,20,2,20);
+ const sw=f===1?3:f===2?-6:0;R(x,sk,6,20,4,26+sw);R(x,sk,24,20,4,26-sw);R(x,dk,4,45+sw,6,5);R(x,dk,24,45-sw,6,5);for(let i=0;i<3;i++){R(x,'#d8d4c0',4+i*2,50+sw,1,4);R(x,'#d8d4c0',24+i*2,50-sw,1,4)}
+ const l=f===1?4:0;R(x,sk,11,41,4,29-l);R(x,sk,19,41,4,25+l);R(x,dk,10,68-l,6,3);R(x,dk,18,66+l,6,3)},4));
+S.monFace=(()=>{const c=cnv(64,64),x=c.getContext('2d');R(x,'#000',0,0,64,64);R(x,'#3a3a38',8,2,48,60);R(x,'#222',8,2,48,6);R(x,'#f4f4e8',16,18,10,7);R(x,'#f4f4e8',38,18,10,7);R(x,'#c00',20,20,3,3);R(x,'#c00',42,20,3,3);R(x,'#000',14,36,36,20);for(let i=15;i<50;i+=4){R(x,'#e8e4d0',i,36,2,6);R(x,'#e8e4d0',i+1,50,2,6)}return c})();
+const MON={e:null,mode:'wander',path:[],repath:0,last:null,lostT:0,hbT:0,scared:false};
+function addGaraj(){const m=MAPS.garaj;const cells=[];for(let y=1;y<m.h-1;y++)for(let x=1;x<m.w-1;x++)if(!m.wall[y*m.w+x]&&m.dist[y*m.w+x]>40)cells.push([x,y]);
+ const c=cells[(cells.length*0.6)|0]||[m.far[0],m.far[1]];MON.e=E({x:c[0]+0.5,y:c[1]+0.5,kind:'monster',h:1.05,solid:false,r:0.25,moving:false});
+ const L=[MON.e];for(let i=0;i<7;i++){const cc=cells[(Math.random()*cells.length)|0];if(cc)L.push(coinE(cc[0]+0.5,cc[1]+0.5,50))}m.ents=L}
+function bfsPath(m,sx,sy,tx,ty){const W=m.w;const prev=new Int32Array(m.w*m.h).fill(-1);const s=sy*W+sx,t=ty*W+tx;prev[s]=s;const q=[s];let qi=0;
+ while(qi<q.length){const c=q[qi++];if(c===t)break;const cx=c%W,cy=(c/W)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy;const n=ny*W+nx;if(nx<0||ny<0||nx>=W||ny>=m.h||prev[n]>=0||m.wall[n])continue;prev[n]=c;q.push(n)}}
+ if(prev[t]<0)return[];const path=[];let c=t;while(c!==s){path.push([c%W+0.5,((c/W)|0)+0.5]);c=prev[c]}return path.reverse()}
+function updMonster(e,dt){if(cur.id!=='garaj'||MON.scared)return;const dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy);const see=d<15&&los(e.x,e.y,P.x,P.y);
+ if(see){if(MON.mode!=='chase'){MON.mode='chase';sTone(180,0.9,'sawtooth',0.12,60);sNoise(0.8,900,3,0.25,'bandpass',300);say('','Что-то идёт за тобой... БЕГИ!',2)}MON.last=[P.x,P.y];MON.lostT=4}
+ else if(MON.mode==='chase'){MON.lostT-=dt;if(MON.lostT<=0)MON.mode='wander'}
+ MON.repath-=dt;if(MON.repath<=0||!MON.path.length){MON.repath=0.45;const m=cur;let tx,ty;if(MON.mode==='chase'&&MON.last){tx=Math.floor(MON.last[0]);ty=Math.floor(MON.last[1])}else{
+   if(Math.random()<0.25){tx=Math.floor(P.x)+((Math.random()*14-7)|0);ty=Math.floor(P.y)+((Math.random()*14-7)|0)}else{tx=1+((Math.random()*(m.w-2))|0);ty=1+((Math.random()*(m.h-2))|0)}tx=clamp(tx,1,m.w-2);ty=clamp(ty,1,m.h-2);if(m.wall[ty*m.w+tx]){MON.repath=0;return}}
+  MON.path=bfsPath(cur,Math.floor(e.x),Math.floor(e.y),tx,ty);if(MON.mode!=='chase')MON.repath=4+Math.random()*4}
+ const sp=(MON.mode==='chase'?3.1:1.3)*dt;if(MON.path.length){const [nx,ny]=MON.path[0];const ddx=nx-e.x,ddy=ny-e.y,dd=Math.hypot(ddx,ddy);if(dd<0.08)MON.path.shift();else{const st=Math.min(sp,dd);e.x+=ddx/dd*st;e.y+=ddy/dd*st}e.moving=true}else e.moving=false;
+ MON.hbT-=dt;if(d<13&&MON.hbT<=0){MON.hbT=0.35+d*0.08;const v=0.35*(1-d/13);sTone(55,0.12,'sine',v,40);setTimeout(()=>sTone(50,0.12,'sine',v*0.8,38),140)}
+ if(d<0.7)jumpscare()}
+function jumpscare(){MON.scared=true;const sc=document.getElementById('scare');const ic=document.getElementById('scareimg');ic.src=S.monFace.toDataURL();sc.style.display='flex';
+ for(let i=0;i<4;i++)sTone(300+Math.random()*500,0.5,'sawtooth',0.3,80+Math.random()*100,i*0.05);sNoise(1,2000,0.5,0.6,'lowpass',200);
+ setTimeout(()=>{sc.style.display='none';P.hp=0;MON.scared=false;const m=MAPS.garaj;const e=MON.e;const c=[m.far[0]+0.5,m.far[1]+0.5];e.x=c[0];e.y=c[1];MON.mode='wander';MON.path=[];
+  setTimeout(()=>showMsg('Ты очнулся дома...<br><small>Что это было в гараже №44?!</small>',4),900)},1100)}
+let garajHum=null,flick=1;
+function garajAmb(on){if(on&&AC&&!garajHum){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=60;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=180;const g=AC.createGain();g.gain.value=0.035;o.connect(f);f.connect(g);g.connect(AC.destination);o.start();garajHum={o,g}}
+ if(!on&&garajHum){try{garajHum.o.stop()}catch(e){}garajHum=null}}
+function enterGaraj(){SND.door();fadeTo(()=>{goMap('garaj',1.5,1.5,0);MON.mode='wander';MON.path=[];setTimeout(()=>{sNoise(0.35,180,1,0.9,'lowpass',60);sTone(70,0.4,'square',0.3,40);showMsg('БАМ! Дверь захлопнулась за спиной...',2.6)},300)})}
 // ================= НЕДВИЖИМОСТЬ =================
 const PROPS={};
 function addProp(map,x,y,o){PROPS[map+':'+x+','+y]=Object.assign({map,x,y,owned:false},o)}
@@ -1378,7 +1437,7 @@ function placeJobGivers(){const st=MAPS.street;
  MAPS.snezh.ents.push(E({x:23.4,y:24.4,img:S.rybak,h:0.86,solid:true,r:0.3,kind:'civ',name:'Дед Рыбак',get label(){return P.rod?(fishTotal().n?'Продать улов Деду Рыбаку':'Поговорить с Дедом Рыбаком'):'Купить удочку — 60 ₽'},use(){rybakUse()}}));
  MAPS.primorsk.ents.push(E({x:35,y:7,img:S.kiosk,h:0.95,solid:true,r:0.5,label:'Купить газету — 5 ₽',use:buyPaper}));MAPS.snezh.ents.push(E({x:30,y:7.4,img:S.kiosk,h:0.95,solid:true,r:0.5,label:'Купить газету — 5 ₽',use:buyPaper}));
  for(const k in MAPS)for(const e of MAPS[k].ents)if(e.img===S.lamp)e.glow=true}
-placeJobGivers();
+placeJobGivers();addGaraj();
 MAPS.street.ents.push(shawKiosk(104.5,20.5,'Хрущёвская'),shawKiosk(48.5,10.6,'Заводская'),shawKiosk(96,48.6,'Рыночная'),shawKiosk(65,45.6+0.9,'У школы'),shawKiosk(13,45.6,'Сельская'));
 MAPS.primorsk.ents.push(shawKiosk(32,16.8,'Морская'));MAPS.snezh.ents.push(shawKiosk(11,7.4,'Тёплая'));
 {const st=MAPS.street;st.ents.push(newBus(30.6,6.6,1),newBus(86.6,44.6,3));for(const b of BUS_STOPS)st.ents.push(E({x:b.sx,y:b.sy,img:S.busStop,h:0.95,solid:true,r:0.12,label:'Остановка «'+b.name+'»',use:()=>say('','Автобус №5 ходит по кругу: Наш двор — Завод — Хрущёвки — Школа №5 — Частный сектор. Проезд 5 ₽.',4)}));
@@ -1395,9 +1454,9 @@ function addMoney(v){P.money+=v;SND.coin();updHUD()}
 function frontTarget(range=1.6,ang=0.5,filter){let best=null,bd=1e9;for(const e of cur.ents){if(e.hidden)continue;if(filter&&!filter(e))continue;const dx=e.x-P.x,dy=e.y-P.y,d=Math.hypot(dx,dy);const rg=e.range||range;if(d>rg)continue;const da=Math.abs(angNorm(Math.atan2(dy,dx)-P.a));if(da>ang+0.25/Math.max(d,0.3))continue;if(d<bd){bd=d;best=e}}return best?{e:best,d:bd}:null}
 function frontWall(maxd=1.3){const dx=Math.cos(P.a),dy=Math.sin(P.a);for(let s=0.1;s<=maxd;s+=0.05){const x=P.x+dx*s,y=P.y+dy*s;const cx=Math.floor(x),cy=Math.floor(y);if(cx<0||cy<0||cx>=cur.w||cy>=cur.h)return null;const t=cur.wall[cy*cur.w+cx];if(t)return{def:TD[t],d:s,cx,cy}}return null}
 function interactTarget(){if(canFish()){const ent0=frontTarget(1.6,0.45,e=>e.use&&e.state!=='down');if(!ent0)return{fish:true}}const ent=frontTarget(1.6,0.45,e=>e.use&&e.state!=='down');const w=frontWall(1.3);if(ent&&(!w||ent.d<w.d+0.3))return{ent:ent.e};if(w){const pr=PROPS[cur.id+':'+w.cx+','+w.cy];if(pr)return{prop:pr};if(w.def.use)return{wall:w.def}}return null}
-function doUse(){const t=interactTarget();if(!t)return;if(t.fish){startFish();return}if(t.ent){t.ent.use.call(t.ent);return}if(t.prop){propUse(t.prop);return}const u=t.wall.use;if(u.train){openTrain();return}if(u.ret){SND.door();const r=P.ret||{map:'street',x:10.5,y:5.65,a:Math.PI/2};fadeTo(()=>goMap(r.map,r.x,r.y,r.a));return}if(u.go){SND.door();const [mp,x,y,a]=u.go;fadeTo(()=>goMap(mp,x,y,a))}else if(u.say)say(u.say[0],u.say[1])}
-function goMap(id,x,y,a){if(P.carry&&id!=='factory'){P.carry=false;setTimeout(()=>say('','Ящик пришлось оставить в цеху.',2),400)}if((id==='home'||id==='flat2'||id==='house')&&P.wanted){P.wanted=false;setTimeout(()=>showMsg('Милиция потеряла твой след.',2.2),400)}if(BRO.follow&&BRO.e&&MAPS[id]&&!P.car){for(const k in MAPS){const m=MAPS[k];const i=m.ents.indexOf(BRO.e);if(i>=0)m.ents.splice(i,1)}MAPS[id].ents.push(BRO.e);BRO.e.x=x-Math.cos(a)*0.8;BRO.e.y=y-Math.sin(a)*0.8;BRO.e.state=undefined}
- cur=MAPS[id];P.x=x;P.y=y;P.a=a;P.pitch=0;lastDistrict='';if(started)setTimeout(()=>saveGame(true),400);document.getElementById('loc').textContent=id==='street'?districtName(x,y):cur.name}
+function doUse(){const t=interactTarget();if(!t)return;if(t.fish){startFish();return}if(t.ent){t.ent.use.call(t.ent);return}if(t.prop){propUse(t.prop);return}const u=t.wall.use;if(u.train){openTrain();return}if(u.garaj){enterGaraj();return}if(u.ret){SND.door();const r=P.ret||{map:'street',x:10.5,y:5.65,a:Math.PI/2};fadeTo(()=>goMap(r.map,r.x,r.y,r.a));return}if(u.go){SND.door();const [mp,x,y,a]=u.go;fadeTo(()=>goMap(mp,x,y,a))}else if(u.say)say(u.say[0],u.say[1])}
+function goMap(id,x,y,a){P.bus=null;P.ride=null;P.fishing=null;if(P.carry&&id!=='factory'){P.carry=false;setTimeout(()=>say('','Ящик пришлось оставить в цеху.',2),400)}if((id==='home'||id==='flat2'||id==='house')&&P.wanted){P.wanted=false;setTimeout(()=>showMsg('Милиция потеряла твой след.',2.2),400)}if(BRO.follow&&BRO.e&&MAPS[id]&&!P.car){for(const k in MAPS){const m=MAPS[k];const i=m.ents.indexOf(BRO.e);if(i>=0)m.ents.splice(i,1)}MAPS[id].ents.push(BRO.e);BRO.e.x=x-Math.cos(a)*0.8;BRO.e.y=y-Math.sin(a)*0.8;BRO.e.state=undefined}
+ cur=MAPS[id];P.x=x;P.y=y;P.a=a;P.pitch=0;lastDistrict='';if(started)setTimeout(()=>saveGame(true),400);document.getElementById('loc').textContent=id==='street'?districtName(x,y):cur.name;fixPos();garajAmb(id==='garaj')}
 let fading=false;function fadeTo(fn){if(fading)return;fading=true;const f=document.getElementById('fade');f.style.opacity=1;setTimeout(()=>{fn();f.style.opacity=0;setTimeout(()=>fading=false,250)},280)}
 let dlgT=0,msgT=0;
 function say(name,text,sec=3.6){const d=document.getElementById('dialog');d.innerHTML=(name?`<b>${name}:</b> `:'')+text;d.style.display='block';dlgT=sec}
@@ -1425,7 +1484,11 @@ function resolvePunch(){
  if(w){SND.wall()}}
 function hurtFx(){const v=document.getElementById('vig');v.style.opacity=1;setTimeout(()=>v.style.opacity=0,180);SND.hurt();updHUD()}
 function eat(i){const it=ITEMS[i];if(!it||P.inv[it.id]<=0||hands.eat>0)return;P.inv[it.id]--;hands.eat=1.2;hands.eatItem=it;SND.eat();setTimeout(()=>{P.hp=Math.min(100,P.hp+it.heal);updHUD();say('',`Съел: ${it.name.toLowerCase()}. +${it.heal} здоровья`,2)},700);updHUD()}
-function die(){if(P.car){P.car.v=0;P.car=null;engStop()}fadeTo(()=>{P.wanted=false;const lost=Math.floor(P.money/2);P.money-=lost;P.hp=100;goMap('home',3.5,3.2,0);updHUD();showMsg(`Ты очнулся дома на диване.<br>Голова гудит, кошелёк стал легче на ${lost} ₽.`,4);
+function fixPos(){const m=cur;const ok=(x,y)=>!solidCircle(m,x,y,0.22);if(ok(P.x,P.y))return;
+ const sx=clamp(Math.floor(P.x),0,m.w-1),sy=clamp(Math.floor(P.y),0,m.h-1);const seen=new Uint8Array(m.w*m.h);const q=[[sx,sy]];seen[sy*m.w+sx]=1;
+ while(q.length){const [cx,cy]=q.shift();if(ok(cx+0.5,cy+0.5)){P.x=cx+0.5;P.y=cy+0.5;return}for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy;if(nx<0||ny<0||nx>=m.w||ny>=m.h||seen[ny*m.w+nx])continue;seen[ny*m.w+nx]=1;q.push([nx,ny])}}
+ cur=MAPS.home;P.x=3.5;P.y=3.2}
+function die(){P.bus=null;P.ride=null;P.fishing=null;P.carry=false;if(P.car){P.car.v=0;P.car=null;engStop()}fadeTo(()=>{P.wanted=false;const lost=Math.floor(P.money/2);P.money-=lost;P.hp=100;goMap('home',3.5,3.2,0);updHUD();showMsg(`Ты очнулся дома на диване.<br>Голова гудит, кошелёк стал легче на ${lost} ₽.`,4);
  for(const e of MAPS.street.ents)if(e.kind==='gop'&&e.state==='chase'){e.state='wander'};updHUD();setTimeout(()=>saveGame(true),500)})}
 let coinTimer=0,birdTimer=3,stepAcc=0;
 function update(dt){
@@ -1455,7 +1518,7 @@ function update(dt){
  cur.ents=cur.ents.filter(e=>!e.dead);
  // NPC
  for(const e of cur.ents){if(e.flash>0)e.flash-=dt;
-  if(e.kind==='gop')updGop(e,dt);else if(e.kind==='cop')updCop(e,dt);else if(e.kind==='cat')updCat(e,dt);else if(e.ped)updPed(e,dt);else if(e.kind==='bus')updBus(e,dt);else if(e.fighter)updFighter(e,dt)}
+  if(e.kind==='gop')updGop(e,dt);else if(e.kind==='cop')updCop(e,dt);else if(e.kind==='cat')updCat(e,dt);else if(e.ped)updPed(e,dt);else if(e.kind==='bus')updBus(e,dt);else if(e.kind==='monster')updMonster(e,dt);else if(e.fighter)updFighter(e,dt)}
  // респавн гопников и монет на улице
  const st=MAPS.street;coinTimer-=dt;if(coinTimer<=0){coinTimer=18;if(st.ents.filter(e=>e.kind==='coin').length<22)spawnCoin()}
  for(const e of st.ents){if(isCiv(e)&&e.state==='down'){e.downT-=dt;if(e.downT<=0){e.state=undefined;e.hp=60;e.solid=e.wasSolid!==false;if(nearP(e))say(e.name||'','Ох... голова-то как болит...',1.8)}}
@@ -1464,7 +1527,7 @@ function update(dt){
  updRaidGlobal(dt);
  mpEnts(dt);mpSend(dt);
  propT-=dt;if(propT<=0){propT=60;const inc=propIncome();if(inc>0){P.money+=inc;updHUD();say('🏠 Недвижимость',`Доход за минуту: +${inc} ₽`,2.5)}}
- jobsUpd(dt);updNav();if(JB&&JB.type==='mafia'&&((gameTime*2)|0)!==((gameTime*2-dt*2)|0))updHUD();
+ jobsUpd(dt);updNav();if(cur.flicker){if(Math.random()<dt*1.2)flick=0.25+Math.random()*0.4;else flick+=(1-flick)*Math.min(1,dt*6);if(Math.random()<dt*0.3)sNoise(0.05,4000,2,0.04,'bandpass')}else flick=1;if(JB&&JB.type==='mafia'&&((gameTime*2)|0)!==((gameTime*2-dt*2)|0))updHUD();
  {const hh=(DAY.t*24)|0,mm=((DAY.t*24*60)%60)|0;document.getElementById('clock').textContent=(DAYL<0.35?'🌙 ':'☀ ')+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+'  день '+gameDay}
  saveTimer-=dt;if(saveTimer<=0){saveTimer=30;saveGame(true)}
  if(cur===MAPS.street){const dn=districtName(P.x,P.y);if(dn!==lastDistrict){lastDistrict=dn;document.getElementById('loc').textContent=dn}}
@@ -1674,7 +1737,7 @@ document.getElementById('netport').addEventListener('keydown',e=>{e.stopPropagat
 if(window.claude&&typeof window.claude.use==='function'){document.getElementById('netbox').style.display='none';document.getElementById('claudemp').style.display='block'}
 
 // ================= ОБНОВЛЕНИЯ =================
-const GAME_VERSION=19;
+const GAME_VERSION=20;
 const PAGES_URL='https://semikovmikhail-maker.github.io/-/';
 (function(){const h=location.hostname||'';if(!(location.protocol==='file:'||h.endsWith('github.io')))return;
  try{fetch('https://raw.githubusercontent.com/semikovmikhail-maker/-/main/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{const nv=+v.version||0;if(nv<=GAME_VERSION)return;
@@ -1685,7 +1748,7 @@ const PAGES_URL='https://semikovmikhail-maker.github.io/-/';
 let last=performance.now();
 let fpsN=0,fpsT=0;function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;fpsN++;fpsT+=dt;if(fpsT>=0.5){const el=document.getElementById('fps');el.style.display=GFX.fps?'block':'none';el.textContent=Math.round(fpsN/fpsT)+' FPS';fpsN=0;fpsT=0}if(started&&!paused&&!inShop)update(dt);render();requestAnimationFrame(loop)}
 goMap('home',3.5,3.2,0);updHUD();requestAnimationFrame(loop);
-window.__dbg={get JB(){return JB},taxiStart,busJobStart,copStart,mafiaUse,rybakUse,startFish,fishPress,openPaper,buyPaper,DAY,GFX,setupRes,STATS,jobQuit,BRO,openShop,SHOP:()=>SHOP,PROPS,propUse,travel,openTrain,busExit,BUS_STOPS,NET,MP,mpSync,mpEnts,PEDTYPES,newPed,tpCar,saveGame,loadSave,applySave,startGame,JOB,openLathe,hitLathe,get lathe(){return lathe},npcHit,pickVictim,startRaid,drawMap,get raidOn(){return raidOn},P,MAPS,goMap,get cur(){return cur},update,render,punch,doUse,eat,hands,shoot,Q,talkMikh,enterCar,exitCar,switchWeapon,hurtEnt};
+window.__dbg={MON,enterGaraj,fixPos,get JB(){return JB},taxiStart,busJobStart,copStart,mafiaUse,rybakUse,startFish,fishPress,openPaper,buyPaper,DAY,GFX,setupRes,STATS,jobQuit,BRO,openShop,SHOP:()=>SHOP,PROPS,propUse,travel,openTrain,busExit,BUS_STOPS,NET,MP,mpSync,mpEnts,PEDTYPES,newPed,tpCar,saveGame,loadSave,applySave,startGame,JOB,openLathe,hitLathe,get lathe(){return lathe},npcHit,pickVictim,startRaid,drawMap,get raidOn(){return raidOn},P,MAPS,goMap,get cur(){return cur},update,render,punch,doUse,eat,hands,shoot,Q,talkMikh,enterCar,exitCar,switchWeapon,hurtEnt};
 </script>
 </body>
 </html>
