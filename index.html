@@ -147,9 +147,16 @@ body.touch #wanted{top:58px;font-size:16px}
    <span>Enter</span><span>чат с другими игроками</span>
    <span>В машине</span><span>W/S газ-тормоз, A/D руль, E — выйти</span>
   </div>
-  <p style="margin-top:10px;color:#f3e3a0">🌐 <b>Мультиплеер:</b> все, кто открыл игру по твоей ссылке одновременно, видят друг друга. Твой ник и скин:</p>
+  <p style="margin-top:10px;color:#f3e3a0">🌐 <b>Мультиплеер.</b> Твой ник и скин:</p>
   <input id="nick" maxlength="14" placeholder="Твой ник">
   <div class="skins" id="skins"></div>
+  <div id="netbox" style="background:#1c1915;border:3px solid #111;box-shadow:0 0 0 2px #6a5a3a;padding:10px;margin:8px 0">
+   <div style="font-weight:bold;color:#f3e3a0;margin-bottom:6px">🔌 Игра по порту — с друзьями через интернет</div>
+   <button class="btn gray" id="nethost" style="margin-top:0">СОЗДАТЬ СЕРВЕР</button>
+   <div style="display:flex;gap:8px;margin-top:8px"><input id="netport" maxlength="5" inputmode="numeric" placeholder="Порт сервера друга" style="flex:1;min-width:0;font:bold 18px 'Courier New',monospace;padding:8px;background:#2b2620;color:#fff;border:3px solid #111"><button class="btn" id="netjoin" style="margin:0;width:auto;padding:8px 14px;font-size:17px">ПОДКЛЮЧИТЬСЯ</button></div>
+   <div id="netstat" style="margin-top:8px;font-weight:bold;color:#9fe08a;min-height:1em"></div>
+  </div>
+  <p id="claudemp" style="display:none;color:#9fe08a">По ссылке Claude мультиплеер включается сам: все, кто открыл игру, видят друг друга.</p>
   <p id="mobhelp" style="color:#9fe08a">На телефоне: левым пальцем ходи (джойстик), правым — крути камеру. Кнопки справа: 👊 удар/выстрел, E — действие, 🔫 оружие, 🏃 бег, 🚗 телепорт к машине. Еду ешь касанием по слоту внизу.</p>
   <button class="btn" id="cont" style="display:none">ПРОДОЛЖИТЬ</button>
   <button class="btn" id="play">НОВАЯ ИГРА</button>
@@ -157,7 +164,7 @@ body.touch #wanted{top:58px;font-size:16px}
 </div>
 
 <div class="panel" id="pause" style="display:none">
- <div class="box" style="text-align:center"><h2>ПАУЗА</h2><p>Игра сама сохраняется каждые 30 секунд.</p><button class="btn" id="resume">ПРОДОЛЖИТЬ</button><button class="btn gray" id="savebtn">💾 СОХРАНИТЬ</button></div>
+ <div class="box" style="text-align:center"><h2>ПАУЗА</h2><p>Игра сама сохраняется каждые 30 секунд.</p><p id="pauseport" style="color:#9fe08a;font-weight:bold"></p><button class="btn" id="resume">ПРОДОЛЖИТЬ</button><button class="btn gray" id="savebtn">💾 СОХРАНИТЬ</button></div>
 </div>
 
 <div class="panel" id="shop" style="display:none">
@@ -655,7 +662,8 @@ function spawnCoin(){const m=MAPS.street;for(let k=0;k<50;k++){const x=4.5+Math.
  if(m.ents.some(e=>Math.hypot(e.x-x,e.y-y)<0.8))continue;const r=Math.random();m.ents.push(coinE(x,y,r<0.15?50:r<0.55?10:5));return}}
 
 // ================= РЕНДЕР =================
-const cv=document.getElementById('game');const ctx=cv.getContext('2d');
+const cv=document.getElementById('game');
+function lockPtr(){try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}}const ctx=cv.getContext('2d');
 let W=320,H=200,low,lctx,img,buf,hitD,hitT,hitN,skyU;const FOVK=0.66;
 function setupRes(){H=200;W=Math.max(260,Math.min(480,Math.round(H*innerWidth/innerHeight)));low=cnv(W,H);lctx=low.getContext('2d');lctx.imageSmoothingEnabled=false;img=lctx.createImageData(W,H);buf=new Uint32Array(img.data.buffer);hitD=new Float32Array(W*4);hitT=new Float32Array(W*4);hitN=new Uint8Array(W);skyU=new Int32Array(W);cv.width=innerWidth;cv.height=innerHeight;ctx.imageSmoothingEnabled=false}
 setupRes();addEventListener('resize',setupRes);
@@ -1123,7 +1131,7 @@ function renderShop(){document.getElementById('shoplist').innerHTML=ITEMS.map((i
  document.getElementById('shopmoney').textContent='В кармане: '+P.money+' ₽';
  document.querySelectorAll('#shoplist button').forEach(b=>b.onclick=()=>{const it=ITEMS[+b.dataset.i];if(P.money>=it.price){P.money-=it.price;P.inv[it.id]++;SND.buy();updHUD()}})}
 function openShop(){inShop=true;document.exitPointerLock();document.getElementById('shop').style.display='flex';renderShop()}
-document.getElementById('shopclose').onclick=()=>{inShop=false;document.getElementById('shop').style.display='none';say('Продавщица Зина','Приходи ещё! Сдачу не забудь.');if(!isTouch)cv.requestPointerLock()};
+document.getElementById('shopclose').onclick=()=>{inShop=false;document.getElementById('shop').style.display='none';say('Продавщица Зина','Приходи ещё! Сдачу не забудь.');if(!isTouch)lockPtr()};
 
 
 // ================= ТЕЛЕФОН =================
@@ -1137,7 +1145,7 @@ function actionAtk(){if(lathe){hitLathe();return}if(P.car)return;if(P.weapon==='
  btn('tbAtk',()=>actionAtk(),()=>{mouseL=false});btn('tbUse',()=>actionUse());btn('tbQ',()=>{if(!P.car)switchWeapon()});
  btn('tbRun',b=>{runOn=!runOn;b.classList.toggle('on',runOn)});
  btn('tbMap',()=>{mapOpen=!mapOpen;document.getElementById('mapbox').style.display=mapOpen?'block':'none';if(mapOpen)drawMap()});
- btn('tbSave',()=>saveGame(false));btn('tbCar',()=>tpCar());btn('tbChat',()=>openChat());btn('tbPause',()=>{paused=true;document.getElementById('pause').style.display='flex'});
+ btn('tbSave',()=>saveGame(false));btn('tbCar',()=>tpCar());btn('tbChat',()=>openChat());btn('tbPause',()=>{paused=true;document.getElementById('pause').style.display='flex';document.getElementById('pauseport').textContent=NET.port?'Порт сервера: '+NET.port:''});
  L.addEventListener('touchstart',e=>{if(document.getElementById('chatbox').style.display==='block')return;e.preventDefault();if(!started||paused||inShop)return;for(const t of e.changedTouches){
   if(t.clientX<innerWidth*0.42&&joy.id===null){joy.id=t.identifier;joy.cx=t.clientX;joy.cy=t.clientY;joy.active=true;joy.x=joy.y=0;jb.style.left=t.clientX+'px';jb.style.top=t.clientY+'px';jb.style.display='block';jh.style.display='none';jk.style.transform=''}
   else if(lookId===null){lookId=t.identifier;lx=t.clientX;ly=t.clientY}}},{passive:false});
@@ -1152,12 +1160,12 @@ function actionAtk(){if(lathe){hitLathe();return}if(P.car)return;if(P.weapon==='
 addEventListener('keydown',e=>{if(document.activeElement&&document.activeElement.tagName==='INPUT')return;keys[e.code]=true;if(paused||inShop||e.repeat)return;if(e.code==='Enter'||e.code==='NumpadEnter'){keys[e.code]=false;openChat();return}if(lathe&&(e.code==='KeyE'||e.code==='Space')){hitLathe();return}if(e.code==='KeyE'){if(P.car)exitCar();else doUse()}if(e.code==='KeyQ'&&!P.car)switchWeapon();if(e.code==='KeyF')saveGame(false);if(e.code==='KeyT')tpCar();if(e.code==='KeyM'){mapOpen=!mapOpen;document.getElementById('mapbox').style.display=mapOpen?'block':'none';if(mapOpen)drawMap()}if(e.code>='Digit1'&&e.code<='Digit4'&&!P.car)eat(+e.code.slice(5)-1)});
 addEventListener('wheel',e=>{if(!paused&&!inShop&&!P.car&&P.hasGun)switchWeapon()});
 addEventListener('keyup',e=>{keys[e.code]=false});
-cv.addEventListener('mousedown',e=>{if(document.pointerLockElement!==cv){if(started&&!inShop)cv.requestPointerLock();return}if(lathe){hitLathe();return}if(P.car)return;if(P.weapon==='gun'){if(e.button===0)shoot();return}if(e.button===0){mouseL=true;punch()}if(e.button===2)punch(1)});
+cv.addEventListener('mousedown',e=>{if(document.pointerLockElement!==cv){if(started&&!inShop)lockPtr();return}if(lathe){hitLathe();return}if(P.car)return;if(P.weapon==='gun'){if(e.button===0)shoot();return}if(e.button===0){mouseL=true;punch()}if(e.button===2)punch(1)});
 addEventListener('mouseup',e=>{if(e.button===0)mouseL=false});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('mousemove',e=>{if(document.pointerLockElement!==cv)return;if(!P.car)P.a+=e.movementX*0.0026;P.pitch=clamp(P.pitch-e.movementY*0.35,-70,70)});
-document.addEventListener('pointerlockchange',()=>{if(isTouch)return;const locked=document.pointerLockElement===cv;paused=!locked;document.getElementById('pause').style.display=(!locked&&started&&!inShop)?'flex':'none';if(!locked){for(const k in keys)keys[k]=false;mouseL=false}if(eng&&AC)eng.g.gain.value=locked?0.07:0;});
-document.getElementById('resume').onclick=()=>{if(isTouch){paused=false;document.getElementById('pause').style.display='none'}else cv.requestPointerLock()};
+document.addEventListener('pointerlockchange',()=>{if(isTouch)return;const locked=document.pointerLockElement===cv;paused=!locked;document.getElementById('pause').style.display=(!locked&&started&&!inShop)?'flex':'none';document.getElementById('pauseport').textContent=NET.port?'Порт сервера: '+NET.port:'';if(!locked){for(const k in keys)keys[k]=false;mouseL=false}if(eng&&AC)eng.g.gain.value=locked?0.07:0;});
+document.getElementById('resume').onclick=()=>{if(isTouch){paused=false;document.getElementById('pause').style.display='none'}else lockPtr()};
 
 
 
@@ -1188,7 +1196,7 @@ function applySave(d){
  updHUD()}
 function saveInfo(d){const dt=new Date(d.t);const p=n=>String(n).padStart(2,'0');return `${p(dt.getDate())}.${p(dt.getMonth()+1)} ${p(dt.getHours())}:${p(dt.getMinutes())} · ${d.money} ₽`}
 function startGame(fromSave){ac();started=true;document.getElementById('start').style.display='none';
- if(isTouch){paused=false;try{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen).call(d).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(e){}}else cv.requestPointerLock();
+ if(isTouch){paused=false;try{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen).call(d).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(e){}}else lockPtr();
  const sv=fromSave&&loadSave();
  if(sv){applySave(sv);setTimeout(()=>say('','С возвращением! Игра загружена.',3),500)}
  else{goMap('home',3.5,3.2,0);updHUD();setTimeout(()=>say('Мама (записка на холодильнике)','Сынок, на шаурму 150 ₽. Магазин за домом, у дороги. Не дерись с гопниками!',6),600);setTimeout(()=>saveGame(true),1500)}}
@@ -1227,7 +1235,7 @@ function mpSync(peers){const seen=new Set();let n=0;
   if(g.c&&typeof g.c==='object'){const cn=+g.c.n||0;if(cn>(MP.chatSeen[p.peer]||0)){const first=MP.chatSeen[p.peer]===undefined;MP.chatSeen[p.peer]=cn;const t=cleanName.call(null,'')||String(g.c.t||'').slice(0,80);if(!first&&t)say('💬 '+escH(nm),escH(String(g.c.t||'').slice(0,80)),5)}}}
  for(const [k,r] of MP.peers)if(!seen.has(k)){MP.peers.delete(k);if(started)say('',`🌐 ${escH(r.nm)} вышел из игры`,2.5)}
  MP.online=n;mpHud()}
-function mpHud(){const el=document.getElementById('online');const ok=MP.room&&MP.room.connected();el.style.display=MP.room?'block':'none';el.textContent=ok?`🌐 Онлайн: ${Math.max(1,MP.online)}`:'🌐 подключение...'}
+function mpHud(){const el=document.getElementById('online');const ok=MP.room&&MP.room.connected();el.style.display=MP.room?'block':'none';el.textContent=ok?`🌐 ${NET.port?(NET.host?'Твой сервер, порт ':'Сервер, порт ')+NET.port+' · ':''}Онлайн: ${Math.max(1,MP.online)}`:'🌐 подключение...'}
 function mpHit(e,dmg){MP.hits.push([e.peer,++MP.seq,dmg]);if(MP.hits.length>6)MP.hits.shift();e.flash=0.15;MP.sendT=0}
 function mpSend(dt){if(!MP.room||!MP.room.connected())return;MP.sendT-=dt;if(MP.sendT>0)return;MP.sendT=0.066;
  const ck=P.car?Object.keys(CT).find(k=>CT[k]===P.car.ct):null;
@@ -1242,12 +1250,42 @@ function mpEnts(dt){
   e.nm=r.nm;e.type=PEDTYPES[r.sk];e.car=r.car;e.down=r.d;e.solid=!r.d;e.h=r.car?CT[r.car].h:e.type.bh/289*0.86;e.r=r.car?0.6:0.25;
   const tag=cur.ents.find(o=>o.kind==='mptag'&&o.peer===k);if(tag){tag.x=e.x;tag.y=e.y;tag.img=nameTex(r.nm);tag.z=e.h+0.03}}}
 function mpImg(e){if(e.car)return CT[e.car].img;if(!e.type||!e.type.side)return S.coin;if(e.down)return e.downImg||(e.downImg=lying(e.type.side));return pedImg(e)}
-function openChat(){if(!MP.room){say('','Чат работает, когда игра открыта по ссылке Claude.',2.5);return}const b=document.getElementById('chatbox'),i=document.getElementById('chatin');b.style.display='block';i.value='';setTimeout(()=>i.focus(),30)}
-{const i=document.getElementById('chatin');i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){const t=i.value.replace(/[\u0000-\u001f]/g,'').trim().slice(0,80);if(t){MP.chat={n:++MP.chatN,t};MP.sendT=0;say('💬 '+escH(MP.nick)+' (ты)',escH(t),4)}document.getElementById('chatbox').style.display='none';i.blur();if(!isTouch)cv.requestPointerLock()}if(e.key==='Escape'){document.getElementById('chatbox').style.display='none';i.blur()}});}
+function openChat(){if(!MP.room){say('','Чат работает в мультиплеере: создай сервер или подключись по порту.',2.5);return}const b=document.getElementById('chatbox'),i=document.getElementById('chatin');b.style.display='block';i.value='';setTimeout(()=>i.focus(),30)}
+{const i=document.getElementById('chatin');i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){const t=i.value.replace(/[\u0000-\u001f]/g,'').trim().slice(0,80);if(t){MP.chat={n:++MP.chatN,t};MP.sendT=0;say('💬 '+escH(MP.nick)+' (ты)',escH(t),4)}document.getElementById('chatbox').style.display='none';i.blur();if(!isTouch)lockPtr()}if(e.key==='Escape'){document.getElementById('chatbox').style.display='none';i.blur()}});}
 mpInit();
 
+// ================= ИГРА ПО ПОРТУ (WebRTC через PeerJS) =================
+const NET={peer:null,host:false,port:0,conns:[],hostConn:null,ok:false,myG:null,states:{},myId:null,timer:null};
+function setNetStatus(t,bad){const el=document.getElementById('netstat');el.textContent=t;el.style.color=bad?'#ff7a6a':'#9fe08a'}
+function loadPeerJS(){return new Promise((res,rej)=>{if(window.Peer)return res();const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=()=>window.Peer?res():rej();sc.onerror=()=>rej();document.head.appendChild(sc)})}
+const netRoom={presence(p){NET.myG=p.g;if(!NET.host&&NET.hostConn&&NET.hostConn.open){try{NET.hostConn.send({t:'g',g:p.g})}catch(e){}}return Promise.resolve()},connected(){return NET.ok}};
+function netFeed(list){const arr=[];let me=false;for(const x of list){if(!x||typeof x.id!=='string')continue;const isMe=x.id===NET.myId;if(isMe)me=true;arr.push({kind:'viewer',peer:x.id,isMe,sameTab:isMe,presence:x.g&&typeof x.g==='object'?{g:x.g}:{}})}
+ if(!me)arr.push({kind:'viewer',peer:NET.myId,isMe:true,sameTab:true,presence:{}});mpSync(arr)}
+function netStop(){try{NET.peer&&NET.peer.destroy()}catch(e){}clearInterval(NET.timer);Object.assign(NET,{peer:null,host:false,port:0,conns:[],hostConn:null,ok:false,states:{}})}
+async function netHost(){if(NET.ok&&NET.host)return;netStop();setNetStatus('Запускаю сервер...');try{await loadPeerJS()}catch(e){return setNetStatus('Нужен интернет, чтобы создать сервер.',true)}
+ const port=10000+(Math.random()*90000|0);const peer=new Peer('dvor-'+port);NET.peer=peer;NET.host=true;
+ peer.on('open',id=>{NET.myId=id;NET.port=port;NET.ok=true;MP.room=netRoom;setNetStatus(`✅ Сервер создан! ПОРТ: ${port} — скажи его друзьям.`);mpHud();
+  NET.timer=setInterval(()=>{const l=[{id:NET.myId,g:NET.myG}];for(const c of NET.conns)if(NET.states[c.peer])l.push({id:c.peer,g:NET.states[c.peer]});for(const c of NET.conns)if(c.open)try{c.send({t:'all',l})}catch(e){}netFeed(l)},70)});
+ peer.on('connection',c=>{c.on('open',()=>{if(NET.conns.length>=11){try{c.close()}catch(e){}return}NET.conns.push(c)});c.on('data',d=>{if(d&&d.t==='g'&&d.g&&typeof d.g==='object'&&JSON.stringify(d.g).length<4000)NET.states[c.peer]=d.g});
+  const gone=()=>{NET.conns=NET.conns.filter(x=>x!==c);delete NET.states[c.peer]};c.on('close',gone);c.on('error',gone)});
+ peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+ peer.on('error',e=>{if(e.type==='unavailable-id'){netStop();netHost()}else setNetStatus('Ошибка сети: '+e.type,true)})}
+async function netJoin(){const port=String(document.getElementById('netport').value).replace(/\D/g,'');if(port.length!==5)return setNetStatus('Введи порт из 5 цифр.',true);
+ netStop();setNetStatus('Подключаюсь к '+port+'...');try{await loadPeerJS()}catch(e){return setNetStatus('Нужен интернет, чтобы подключиться.',true)}
+ const peer=new Peer();NET.peer=peer;
+ peer.on('open',id=>{NET.myId=id;const c=peer.connect('dvor-'+port,{reliable:true});NET.hostConn=c;
+  const to=setTimeout(()=>{if(!NET.ok)setNetStatus('Сервер не отвечает. Проверь порт.',true)},12000);
+  c.on('open',()=>{clearTimeout(to);NET.ok=true;NET.port=+port;MP.room=netRoom;setNetStatus('✅ Подключено к серверу '+port+'! Жми ИГРАТЬ.');mpHud()});
+  c.on('data',d=>{if(d&&d.t==='all'&&Array.isArray(d.l))netFeed(d.l)});
+  c.on('close',()=>{NET.ok=false;mpHud();if(started)say('','🌐 Сервер закрыт — ты остался один.',3.5);netFeed([])})});
+ peer.on('error',e=>setNetStatus(e.type==='peer-unavailable'?'Сервер с портом '+port+' не найден.':'Ошибка сети: '+e.type,true))}
+document.getElementById('nethost').onclick=()=>netHost();
+document.getElementById('netjoin').onclick=()=>netJoin();
+document.getElementById('netport').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')netJoin()});
+if(window.claude&&typeof window.claude.use==='function'){document.getElementById('netbox').style.display='none';document.getElementById('claudemp').style.display='block'}
+
 // ================= ОБНОВЛЕНИЯ =================
-const GAME_VERSION=10;
+const GAME_VERSION=11;
 const PAGES_URL='https://semikovmikhail-maker.github.io/-/';
 (function(){const h=location.hostname||'';if(!(location.protocol==='file:'||h.endsWith('github.io')))return;
  try{fetch('https://raw.githubusercontent.com/semikovmikhail-maker/-/main/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{const nv=+v.version||0;if(nv<=GAME_VERSION)return;
@@ -1258,7 +1296,7 @@ const PAGES_URL='https://semikovmikhail-maker.github.io/-/';
 let last=performance.now();
 function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(started&&!paused&&!inShop)update(dt);render();requestAnimationFrame(loop)}
 goMap('home',3.5,3.2,0);updHUD();requestAnimationFrame(loop);
-window.__dbg={MP,mpSync,mpEnts,PEDTYPES,newPed,tpCar,saveGame,loadSave,applySave,startGame,JOB,openLathe,hitLathe,get lathe(){return lathe},npcHit,pickVictim,startRaid,drawMap,get raidOn(){return raidOn},P,MAPS,goMap,get cur(){return cur},update,render,punch,doUse,eat,hands,shoot,Q,talkMikh,enterCar,exitCar,switchWeapon,hurtEnt};
+window.__dbg={NET,MP,mpSync,mpEnts,PEDTYPES,newPed,tpCar,saveGame,loadSave,applySave,startGame,JOB,openLathe,hitLathe,get lathe(){return lathe},npcHit,pickVictim,startRaid,drawMap,get raidOn(){return raidOn},P,MAPS,goMap,get cur(){return cur},update,render,punch,doUse,eat,hands,shoot,Q,talkMikh,enterCar,exitCar,switchWeapon,hurtEnt};
 </script>
 </body>
 </html>
