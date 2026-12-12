@@ -152,11 +152,12 @@ body.touch #wanted{top:58px;font-size:16px}
   <div class="skins" id="skins"></div>
   <div id="netbox" style="background:#1c1915;border:3px solid #111;box-shadow:0 0 0 2px #6a5a3a;padding:10px;margin:8px 0">
    <div style="font-weight:bold;color:#f3e3a0;margin-bottom:6px">🔌 Игра по порту — с друзьями через интернет</div>
+   <div style="font-size:13px;color:#bbb;margin-bottom:6px">Оба открывайте игру по ссылке semikovmikhail-maker.github.io/-/ . Тот, кто создал сервер, не закрывает вкладку.</div>
    <button class="btn gray" id="nethost" style="margin-top:0">СОЗДАТЬ СЕРВЕР</button>
    <div style="display:flex;gap:8px;margin-top:8px"><input id="netport" maxlength="5" inputmode="numeric" placeholder="Порт сервера друга" style="flex:1;min-width:0;font:bold 18px 'Courier New',monospace;padding:8px;background:#2b2620;color:#fff;border:3px solid #111"><button class="btn" id="netjoin" style="margin:0;width:auto;padding:8px 14px;font-size:17px">ПОДКЛЮЧИТЬСЯ</button></div>
    <div id="netstat" style="margin-top:8px;font-weight:bold;color:#9fe08a;min-height:1em"></div>
   </div>
-  <p id="claudemp" style="display:none;color:#9fe08a">По ссылке Claude мультиплеер включается сам: все, кто открыл игру, видят друг друга.</p>
+  <p id="claudemp" style="display:none;color:#9fe08a">По ссылке Claude мультиплеер включается сам (друга надо пригласить через «Поделиться»). Игра по порту — на сайте semikovmikhail-maker.github.io/-/</p>
   <p id="mobhelp" style="color:#9fe08a">На телефоне: левым пальцем ходи (джойстик), правым — крути камеру. Кнопки справа: 👊 удар/выстрел, E — действие, 🔫 оружие, 🏃 бег, 🚗 телепорт к машине. Еду ешь касанием по слоту внизу.</p>
   <button class="btn" id="cont" style="display:none">ПРОДОЛЖИТЬ</button>
   <button class="btn" id="play">НОВАЯ ИГРА</button>
@@ -1256,6 +1257,10 @@ mpInit();
 
 // ================= ИГРА ПО ПОРТУ (WebRTC через PeerJS) =================
 const NET={peer:null,host:false,port:0,conns:[],hostConn:null,ok:false,myG:null,states:{},myId:null,timer:null};
+const ICE={config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]},debug:0};
+const NET_ERR={'network':'Нет связи с сервером подключений. Проверь интернет и попробуй ещё раз.','server-error':'Сервер подключений не отвечает. Попробуй через минуту.','socket-error':'Обрыв связи. Попробуй ещё раз.','socket-closed':'Обрыв связи. Попробуй ещё раз.','browser-incompatible':'Этот браузер не умеет играть по сети. Открой игру в Chrome.','webrtc':'Не получилось соединиться. Попробуй другой интернет (например, раздачу с телефона).','disconnected':'Связь с сервером подключений потеряна.'};
+function netErr(e){return NET_ERR[e.type]||('Ошибка сети: '+e.type)}
+function watchIce(c,onFail){const t=setInterval(()=>{const pc=c.peerConnection;if(!pc)return;clearInterval(t);pc.addEventListener('iceconnectionstatechange',()=>{if(pc.iceConnectionState==='failed')onFail()})},100);setTimeout(()=>clearInterval(t),15000)}
 function setNetStatus(t,bad){const el=document.getElementById('netstat');el.textContent=t;el.style.color=bad?'#ff7a6a':'#9fe08a'}
 function loadPeerJS(){return new Promise((res,rej)=>{if(window.Peer)return res();const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=()=>window.Peer?res():rej();sc.onerror=()=>rej();document.head.appendChild(sc)})}
 const netRoom={presence(p){NET.myG=p.g;if(!NET.host&&NET.hostConn&&NET.hostConn.open){try{NET.hostConn.send({t:'g',g:p.g})}catch(e){}}return Promise.resolve()},connected(){return NET.ok}};
@@ -1263,29 +1268,29 @@ function netFeed(list){const arr=[];let me=false;for(const x of list){if(!x||typ
  if(!me)arr.push({kind:'viewer',peer:NET.myId,isMe:true,sameTab:true,presence:{}});mpSync(arr)}
 function netStop(){try{NET.peer&&NET.peer.destroy()}catch(e){}clearInterval(NET.timer);Object.assign(NET,{peer:null,host:false,port:0,conns:[],hostConn:null,ok:false,states:{}})}
 async function netHost(){if(NET.ok&&NET.host)return;netStop();setNetStatus('Запускаю сервер...');try{await loadPeerJS()}catch(e){return setNetStatus('Нужен интернет, чтобы создать сервер.',true)}
- const port=10000+(Math.random()*90000|0);const peer=new Peer('dvor-'+port);NET.peer=peer;NET.host=true;
+ const port=10000+(Math.random()*90000|0);const peer=new Peer('dvor-'+port,ICE);NET.peer=peer;NET.host=true;
  peer.on('open',id=>{NET.myId=id;NET.port=port;NET.ok=true;MP.room=netRoom;setNetStatus(`✅ Сервер создан! ПОРТ: ${port} — скажи его друзьям.`);mpHud();
   NET.timer=setInterval(()=>{const l=[{id:NET.myId,g:NET.myG}];for(const c of NET.conns)if(NET.states[c.peer])l.push({id:c.peer,g:NET.states[c.peer]});for(const c of NET.conns)if(c.open)try{c.send({t:'all',l})}catch(e){}netFeed(l)},70)});
- peer.on('connection',c=>{c.on('open',()=>{if(NET.conns.length>=11){try{c.close()}catch(e){}return}NET.conns.push(c)});c.on('data',d=>{if(d&&d.t==='g'&&d.g&&typeof d.g==='object'&&JSON.stringify(d.g).length<4000)NET.states[c.peer]=d.g});
+ peer.on('connection',c=>{c.on('open',()=>{if(NET.conns.length>=11){try{c.close()}catch(e){}return}NET.conns.push(c);setNetStatus(`✅ Сервер работает! ПОРТ: ${NET.port} · подключилось: ${NET.conns.length}`);if(started)say('','🌐 К твоему серверу кто-то подключился!',2.5)});c.on('data',d=>{if(d&&d.t==='g'&&d.g&&typeof d.g==='object'&&JSON.stringify(d.g).length<4000)NET.states[c.peer]=d.g});
   const gone=()=>{NET.conns=NET.conns.filter(x=>x!==c);delete NET.states[c.peer]};c.on('close',gone);c.on('error',gone)});
  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
- peer.on('error',e=>{if(e.type==='unavailable-id'){netStop();netHost()}else setNetStatus('Ошибка сети: '+e.type,true)})}
+ peer.on('error',e=>{if(e.type==='unavailable-id'){netStop();netHost()}else setNetStatus(netErr(e),true)})}
 async function netJoin(){const port=String(document.getElementById('netport').value).replace(/\D/g,'');if(port.length!==5)return setNetStatus('Введи порт из 5 цифр.',true);
  netStop();setNetStatus('Подключаюсь к '+port+'...');try{await loadPeerJS()}catch(e){return setNetStatus('Нужен интернет, чтобы подключиться.',true)}
- const peer=new Peer();NET.peer=peer;
- peer.on('open',id=>{NET.myId=id;const c=peer.connect('dvor-'+port,{reliable:true});NET.hostConn=c;
-  const to=setTimeout(()=>{if(!NET.ok)setNetStatus('Сервер не отвечает. Проверь порт.',true)},12000);
+ const peer=new Peer(ICE);NET.peer=peer;
+ peer.on('open',id=>{NET.myId=id;const c=peer.connect('dvor-'+port,{reliable:true});NET.hostConn=c;watchIce(c,()=>{if(!NET.ok)setNetStatus('Сервер найден, но ваши сети не пускают соединение. Попробуйте раздать интернет с телефона одному из вас.',true)});setNetStatus('Сервер найден, соединяюсь...');
+  const to=setTimeout(()=>{if(!NET.ok)setNetStatus('Не удаётся соединиться за 20 секунд. Проверь, что у друга игра открыта и сервер создан, и нажми ПОДКЛЮЧИТЬСЯ ещё раз.',true)},20000);
   c.on('open',()=>{clearTimeout(to);NET.ok=true;NET.port=+port;MP.room=netRoom;setNetStatus('✅ Подключено к серверу '+port+'! Жми ИГРАТЬ.');mpHud()});
   c.on('data',d=>{if(d&&d.t==='all'&&Array.isArray(d.l))netFeed(d.l)});
   c.on('close',()=>{NET.ok=false;mpHud();if(started)say('','🌐 Сервер закрыт — ты остался один.',3.5);netFeed([])})});
- peer.on('error',e=>setNetStatus(e.type==='peer-unavailable'?'Сервер с портом '+port+' не найден.':'Ошибка сети: '+e.type,true))}
+ peer.on('error',e=>setNetStatus(e.type==='peer-unavailable'?'Сервер с портом '+port+' не найден. Проверь цифры и что у друга открыта игра с созданным сервером.':netErr(e),true))}
 document.getElementById('nethost').onclick=()=>netHost();
 document.getElementById('netjoin').onclick=()=>netJoin();
 document.getElementById('netport').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')netJoin()});
 if(window.claude&&typeof window.claude.use==='function'){document.getElementById('netbox').style.display='none';document.getElementById('claudemp').style.display='block'}
 
 // ================= ОБНОВЛЕНИЯ =================
-const GAME_VERSION=11;
+const GAME_VERSION=12;
 const PAGES_URL='https://semikovmikhail-maker.github.io/-/';
 (function(){const h=location.hostname||'';if(!(location.protocol==='file:'||h.endsWith('github.io')))return;
  try{fetch('https://raw.githubusercontent.com/semikovmikhail-maker/-/main/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{const nv=+v.version||0;if(nv<=GAME_VERSION)return;
