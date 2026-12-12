@@ -1162,13 +1162,22 @@ function propLabel(p){return p.owned?'Зайти: '+p.name:`Купить: ${p.na
 function propUse(p){
  if(!p.owned){if(P.money<p.price){say('Риелтор',`${p.name} стоит ${p.price} ₽. У тебя ${P.money} ₽. Заработай на заводе или у Михалыча!`,3.5);return}
   P.money-=p.price;p.owned=true;SND.buy();updHUD();showMsg(`🏠 Поздравляем!<br>${p.name} теперь твоя собственность.<br><small>Каждую минуту — доход ${p.income} ₽. Внутри можно поспать.</small>`,4);saveGame(true);return}
- P.ret={map:cur.id,x:P.x,y:P.y,a:P.a+Math.PI};SND.door();fadeTo(()=>{if(p.type==='house')goMap('house',3.5,4.2,-Math.PI/2);else goMap('flat2',3.5,4.2,-Math.PI/2);document.getElementById('loc').textContent=p.name})}
+ P.ret={map:cur.id,x:P.x,y:P.y,a:P.a+Math.PI};P.curProp=p;SND.door();fadeTo(()=>{if(p.type==='house')goMap('house',3.5,4.2,-Math.PI/2);else goMap('flat2',3.5,4.2,-Math.PI/2);document.getElementById('loc').textContent=p.name})}
 function propIncome(){let n=0;for(const k in PROPS)if(PROPS[k].owned)n+=PROPS[k].income;return n}
 let propT=60;
+
+S.docs=spr(26,22,x=>{R(x,'#6a4224',1,10,24,12);R(x,'#7a5232',1,8,24,3);R(x,'#c8a050',5,2,16,9);R(x,'#e8dcb0',7,1,13,8);for(let i=0;i<3;i++)R(x,'#8a8a8a',9,3+i*2,9,1);R(x,'#c0392b',16,6,3,3)},6);
+const sellPrice=p=>Math.round(p.price*0.8/10)*10;
+function docsE(x,y){return E({x,y,img:S.docs,h:0.42,solid:true,r:0.3,confirmT:0,
+ get label(){const p=P.curProp;return p&&p.owned?`Документы: продать за ${sellPrice(p)} ₽`:'Документы'},
+ use(){const p=P.curProp;if(!p||!p.owned)return say('','Обычные бумаги. Ничего интересного.',2);
+  if(Date.now()-this.confirmT>4000){this.confirmT=Date.now();say('Риелтор',`Продать «${p.name}» за ${sellPrice(p)} ₽? Нажми E ещё раз, чтобы подтвердить.`,4);return}
+  this.confirmT=0;p.owned=false;P.money+=sellPrice(p);P.curProp=null;SND.buy();updHUD();
+  showMsg(`💰 Продано!<br>${p.name}<br>+${sellPrice(p)} ₽`,3);const r=P.ret||{map:'street',x:10.5,y:5.65,a:Math.PI/2};fadeTo(()=>{goMap(r.map,r.x,r.y,r.a);saveGame(true)})}})}
 function addInteriors(){
  const bedUse=function(){fadeTo(()=>{P.hp=100;updHUD();showMsg('Выспался в своей кровати.<br>Здоровье восстановлено!',2.5)})};
- MAPS.flat2.ents=[E({x:1.5,y:3,img:S.sofa,h:0.42,solid:true,r:0.45}),E({x:6.4,y:1.6,img:S.bed,h:0.36,solid:true,r:0.5,label:'Поспать',use:bedUse}),E({x:6.4,y:3.6,img:S.tvOff,h:0.6,solid:true,r:0.3,tv:false,label:'Телевизор',use(){this.tv=!this.tv}}),E({x:3.6,y:2.4,img:S.chand,h:0.26,z:0.72}),E({x:3.8,y:1.5,img:S.table,h:0.4,solid:true,r:0.4}),E({x:1.4,y:1.4,img:S.ficus,h:0.55,solid:true,r:0.25})];
- MAPS.house.ents=[E({x:1.6,y:1.6,img:S.pech,h:0.7,solid:true,r:0.5,label:'Печка',use:()=>say('','Тёплая русская печка. Пахнет пирогами.')}),E({x:5.4,y:1.6,img:S.bed,h:0.36,solid:true,r:0.5,label:'Поспать',use:bedUse}),E({x:3.5,y:2.6,img:S.table,h:0.4,solid:true,r:0.4}),E({x:5.4,y:4.2,frames:S.cat,h:0.17,kind:'cat',r:0.15,state:'wander',tx:5,ty:4,tt:0,label:'Погладить кота',use(){SND.meow();say('Кот Мурзик','Мрр! Это и мой дом тоже.')}})]}
+ MAPS.flat2.ents=[E({x:1.5,y:3,img:S.sofa,h:0.42,solid:true,r:0.45}),E({x:6.4,y:1.6,img:S.bed,h:0.36,solid:true,r:0.5,label:'Поспать',use:bedUse}),E({x:6.4,y:3.6,img:S.tvOff,h:0.6,solid:true,r:0.3,tv:false,label:'Телевизор',use(){this.tv=!this.tv}}),E({x:3.6,y:2.4,img:S.chand,h:0.26,z:0.72}),E({x:3.8,y:1.5,img:S.table,h:0.4,solid:true,r:0.4}),E({x:1.4,y:1.4,img:S.ficus,h:0.55,solid:true,r:0.25}),docsE(2.7,4.4)];
+ MAPS.house.ents=[E({x:1.6,y:1.6,img:S.pech,h:0.7,solid:true,r:0.5,label:'Печка',use:()=>say('','Тёплая русская печка. Пахнет пирогами.')}),E({x:5.4,y:1.6,img:S.bed,h:0.36,solid:true,r:0.5,label:'Поспать',use:bedUse}),E({x:3.5,y:2.6,img:S.table,h:0.4,solid:true,r:0.4}),E({x:5.4,y:4.2,frames:S.cat,h:0.17,kind:'cat',r:0.15,state:'wander',tx:5,ty:4,tt:0,label:'Погладить кота',use(){SND.meow();say('Кот Мурзик','Мрр! Это и мой дом тоже.')}}),docsE(1.6,4.4)]}
 // ================= АВТОБУСЫ =================
 const BUS_ROUTE=[[30.6,6.6],[86.6,6.6],[86.6,44.6],[30.6,44.6]];
 const BUS_STOPS=[{x:30.6,y:25,name:'Наш двор',sx:32.4,sy:25},{x:58,y:6.6,name:'Завод',sx:58,sy:8.4},{x:86.6,y:25,name:'Хрущёвки',sx:88.4,sy:25},{x:72,y:44.6,name:'Школа №5',sx:72,sy:46.4},{x:45,y:44.6,name:'Частный сектор',sx:45,sy:42.7}];
@@ -1393,7 +1402,7 @@ function saveGame(silent){
  try{const cars=MAPS.street.ents.filter(e=>e.kind==='car');const fr=MAPS.home.ents.find(e=>e.found!==undefined);
   const d={v:1,map:Object.keys(MAPS).find(k=>MAPS[k]===cur),x:P.x,y:P.y,a:P.a,hp:P.hp,money:P.money,inv:P.inv,hasGun:P.hasGun,ammo:P.ammo,weapon:P.weapon,
    q:{i:Q.i,active:Q.active,count:Q.count,flag:Q.flag},job:{shift:JOB.shift,done:JOB.done},
-   cars:cars.map(c=>({owned:c.owned,sale:c.sale,x:c.x,y:c.y,a:c.a||0})),inCar:P.car?cars.indexOf(P.car):-1,fridge:fr?fr.found:false,props:Object.keys(PROPS).filter(k=>PROPS[k].owned),ret:P.ret||null,bro:{fed:BRO.fed},t:Date.now()};
+   cars:cars.map(c=>({owned:c.owned,sale:c.sale,x:c.x,y:c.y,a:c.a||0})),inCar:P.car?cars.indexOf(P.car):-1,fridge:fr?fr.found:false,props:Object.keys(PROPS).filter(k=>PROPS[k].owned),ret:P.ret||null,curProp:P.curProp?Object.keys(PROPS).find(k=>PROPS[k]===P.curProp):null,bro:{fed:BRO.fed},t:Date.now()};
   localStorage.setItem(SAVE_KEY,JSON.stringify(d));if(!silent){showMsg('💾 Игра сохранена',1.4);sTone(700,0.08,'square',0.07);sTone(1050,0.1,'square',0.07,null,0.08)}return true}
  catch(e){if(!silent)showMsg('Не удалось сохранить :(<br><small>Браузер запретил сохранения</small>',2.5);return false}}
 function loadSave(){try{const t=localStorage.getItem(SAVE_KEY);return t?JSON.parse(t):null}catch(e){return null}}
@@ -1403,7 +1412,7 @@ function applySave(d){
  if(d.job){JOB.shift=!!d.job.shift;JOB.done=d.job.done|0}
  const cars=MAPS.street.ents.filter(e=>e.kind==='car');(d.cars||[]).forEach((c,i)=>{const e=cars[i];if(!e)return;e.owned=c.owned;e.sale=c.sale;e.x=c.x;e.y=c.y;e.a=c.a});
  const fr=MAPS.home.ents.find(e=>e.found!==undefined);if(fr)fr.found=!!d.fridge;
- if(Array.isArray(d.props))for(const k of d.props)if(PROPS[k])PROPS[k].owned=true;if(d.ret&&MAPS[d.ret.map])P.ret=d.ret;if(d.bro)BRO.fed=!!d.bro.fed;
+ if(Array.isArray(d.props))for(const k of d.props)if(PROPS[k])PROPS[k].owned=true;if(d.ret&&MAPS[d.ret.map])P.ret=d.ret;if(d.curProp&&PROPS[d.curProp])P.curProp=PROPS[d.curProp];if(d.bro)BRO.fed=!!d.bro.fed;
  const mp=MAPS[d.map]?d.map:'home';goMap(mp,d.x,d.y,d.a);
  if(d.inCar>=0&&mp==='street'&&cars[d.inCar])enterCar(cars[d.inCar]);
  updHUD()}
@@ -1500,7 +1509,7 @@ document.getElementById('netport').addEventListener('keydown',e=>{e.stopPropagat
 if(window.claude&&typeof window.claude.use==='function'){document.getElementById('netbox').style.display='none';document.getElementById('claudemp').style.display='block'}
 
 // ================= ОБНОВЛЕНИЯ =================
-const GAME_VERSION=15;
+const GAME_VERSION=16;
 const PAGES_URL='https://semikovmikhail-maker.github.io/-/';
 (function(){const h=location.hostname||'';if(!(location.protocol==='file:'||h.endsWith('github.io')))return;
  try{fetch('https://raw.githubusercontent.com/semikovmikhail-maker/-/main/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{const nv=+v.version||0;if(nv<=GAME_VERSION)return;
