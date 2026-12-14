@@ -97,6 +97,7 @@ body.touch #speed{right:auto;left:50%;bottom:auto;top:110px;transform:translateX
   <div id="speed" class="o">0 км/ч</div>
 </div>
 <div id="hurt"></div>
+<div id="lightning" style="position:fixed;inset:0;background:#eef4ff;opacity:0;pointer-events:none"></div>
 <div id="touch">
   <div id="joy"><div id="knob"></div></div>
   <div class="tb" id="tPunch">👊</div>
@@ -113,13 +114,14 @@ body.touch #speed{right:auto;left:50%;bottom:auto;top:110px;transform:translateX
   <button class="btn" id="bCont">ПРОДОЛЖИТЬ</button>
   <button class="btn" id="bNew">НОВАЯ ИГРА</button>
   <button class="btn" id="bBlood">КРОВЬ: ВЫКЛ</button>
+  <button class="btn" id="bWx">ПОГОДА: АВТО</button>
   <div class="gfx" id="gfx"><button class="btn" data-q="low">НИЗКАЯ</button><button class="btn" data-q="mid">СРЕДНЯЯ</button><button class="btn" data-q="high">ВЫСОКАЯ</button></div>
   <p id="keys">WASD — ходить · мышь — смотреть · Shift — бег · Пробел — прыжок<br>ЛКМ / ПКМ — удар (или выстрел) · Q — пистолет/кулаки · E — двери, люди, машина · 1–7 — еда · F — сохранить · Esc — пауза</p>
   <p>Ты дома, в квартире №47. Сходи в «Продукты» за шаурмой.<br>Твоя красная «копейка» стоит у гаражей. Осторожно с гопниками!</p>
   <p><a href="../" style="color:#e9c46a;pointer-events:auto">← 2D-версия игры</a></p>
 </div>
 <div class="panel" id="pause"><h2>ПАУЗА</h2>
-  <button class="btn" id="pRes">ПРОДОЛЖИТЬ</button><button class="btn" id="pSave">СОХРАНИТЬ</button><button class="btn" id="pBlood">КРОВЬ: ВЫКЛ</button><button class="btn" id="pMenu">ГЛАВНОЕ МЕНЮ</button></div>
+  <button class="btn" id="pRes">ПРОДОЛЖИТЬ</button><button class="btn" id="pSave">СОХРАНИТЬ</button><button class="btn" id="pBlood">КРОВЬ: ВЫКЛ</button><button class="btn" id="pWx">ПОГОДА: АВТО</button><button class="btn" id="pMenu">ГЛАВНОЕ МЕНЮ</button></div>
 <div class="panel" id="shop"></div>
 <div id="load">ЗАГРУЗКА...</div>
 
@@ -313,13 +315,19 @@ const radarRects = [];                         // для мини-карты
 function rr(x0, z0, x1, z1, c) { radarRects.push([x0 * T, z0 * T, (x1 + 1) * T, (z1 + 1) * T, c]); }
 
 // ============================================================ небо, свет, туман (в духе GTA SA)
-const skyU = {top: {value: new THREE.Color()}, hor: {value: new THREE.Color()}, bot: {value: new THREE.Color()}, sunDir: {value: new THREE.Vector3(0, 1, 0)}, sunCol: {value: new THREE.Color()}};
+const skyU = {cloud: {value: 0.15}, over: {value: 0}, tm: {value: 0}, flash: {value: 0}, cloudCol: {value: new THREE.Color(1, 1, 1)}, top: {value: new THREE.Color()}, hor: {value: new THREE.Color()}, bot: {value: new THREE.Color()}, sunDir: {value: new THREE.Vector3(0, 1, 0)}, sunCol: {value: new THREE.Color()}};
 const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 12), new THREE.ShaderMaterial({
   uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
   vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }`,
-  fragmentShader: `uniform vec3 top,hor,bot,sunDir,sunCol; varying vec3 vD;
+  fragmentShader: `uniform vec3 top,hor,bot,sunDir,sunCol,cloudCol; uniform float cloud,over,tm,flash; varying vec3 vD;
+    float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+    float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*ns(p);p*=2.03;a*=.5;}return v;}
     void main(){ vec3 d=normalize(vD); float h=d.y; vec3 c = h>0. ? mix(hor,top,pow(h,0.55)) : mix(hor,bot,pow(-h,0.4));
-      float s=max(dot(d,sunDir),0.); c += sunCol*(pow(s,900.)*6. + pow(s,10.)*0.25);
+      float s=max(dot(d,sunDir),0.); c += sunCol*(pow(s,900.)*6. + pow(s,10.)*0.25)*(1.-over*0.9);
+      if(h>0.){ vec2 uv=d.xz/(h+0.12)*1.3+vec2(tm*0.012,tm*0.005); float n=fbm(uv); float th=1.-cloud;
+        float cm=smoothstep(th-0.08,th+0.22,n)*smoothstep(0.,0.12,h); c=mix(c,cloudCol*(0.7+0.45*n),cm); }
+      c += vec3(flash);
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -335,6 +343,17 @@ if (QS.sh) {
 scene.fog = new THREE.FogExp2(0xe0c89a, 0.011);
 const lamps = [], lampMats = [];
 let timeOfDay = 0.36;
+// ============================================================ погода
+const WX = {clear: {cloud: 0.12, over: 0, rain: 0, snow: 0, fog: 0, storm: 0, icon: '☀', name: 'ЯСНО'},
+  cloudy: {cloud: 0.6, over: 0.45, rain: 0, snow: 0, fog: 0, storm: 0, icon: '☁', name: 'ОБЛАЧНО'},
+  rain: {cloud: 0.9, over: 0.8, rain: 1, snow: 0, fog: 0.1, storm: 0, icon: '🌧', name: 'ДОЖДЬ'},
+  storm: {cloud: 1, over: 0.95, rain: 1.4, snow: 0, fog: 0.15, storm: 1, icon: '⛈', name: 'ГРОЗА'},
+  snow: {cloud: 0.85, over: 0.7, rain: 0, snow: 1, fog: 0.15, storm: 0, icon: '❄', name: 'СНЕГ'},
+  fog: {cloud: 0.5, over: 0.6, rain: 0, snow: 0, fog: 1, storm: 0, icon: '🌫', name: 'ТУМАН'}};
+const WX_ORDER = ['auto', 'clear', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
+const WX_SAY = {clear: 'Тучи разошлись, выглянуло солнце.', cloudy: 'Небо затянуло облаками.', rain: 'Пошёл дождь!', storm: 'Началась гроза!', snow: 'Пошёл снег!', fog: 'На район опустился туман.'};
+let wxMode = localStorage.getItem('dvor3d_wx') || 'auto', wxCur = wxMode === 'auto' ? 'clear' : wxMode, wxT = 150 + Math.random() * 150, snowCover = 0, flashV = 0, stormT = 5;
+const wxv = Object.assign({}, WX[wxCur]); const snowMats = [];
 const C = (r, g, b) => new THREE.Color(r, g, b);
 function lerpC(a, b, t) { return a.clone().lerp(b, t); }
 function updateDaylight() {
@@ -352,13 +371,90 @@ function updateDaylight() {
   skyU.hor.value.copy(lerpC(C(0.04, 0.05, 0.1), haze, day));
   skyU.bot.value.copy(lerpC(C(0.03, 0.03, 0.04), C(0.45, 0.4, 0.33), day));
   skyU.sunCol.value.copy(lerpC(C(0, 0, 0), lerpC(C(1, 0.9, 0.7), C(1, 0.5, 0.2), dusk), day));
-  hemi.color.copy(lerpC(C(0.25, 0.3, 0.5), C(0.95, 0.88, 0.78), day)); hemi.intensity = 0.35 + day * 0.75;
+  const ov = wxv.over, grey = C(0.55, 0.57, 0.6).multiplyScalar(0.15 + day * 0.85);
+  skyU.top.value.lerp(grey, ov * 0.85); skyU.hor.value.lerp(C(0.62, 0.63, 0.64).multiplyScalar(0.12 + day * 0.88), ov * 0.8);
+  skyU.cloud.value = wxv.cloud; skyU.over.value = ov;
+  skyU.cloudCol.value.copy(lerpC(C(1, 0.97, 0.92), C(0.42, 0.44, 0.48), ov)).multiplyScalar(0.12 + day * 0.88);
+  sun.intensity *= 1 - ov * 0.75;
+  renderer.toneMappingExposure = 1 - wxv.rain * 0.18 - wxv.storm * 0.15 + flashV * 0.6;
+  hemi.color.copy(lerpC(C(0.25, 0.3, 0.5), C(0.95, 0.88, 0.78), day).lerp(C(0.8, 0.82, 0.86), ov * 0.6)); hemi.intensity = 0.35 + day * 0.75 * (1 - ov * 0.35) + flashV * 2.5;
   hemi.groundColor.copy(lerpC(C(0.05, 0.05, 0.08), C(0.45, 0.4, 0.3), day));
-  scene.fog.color.copy(skyU.hor.value); scene.fog.density = day > 0.3 ? 0.011 : 0.02;
+  scene.fog.color.copy(skyU.hor.value); scene.fog.density = (day > 0.3 ? 0.011 : 0.02) + wxv.fog * 0.045 + wxv.rain * 0.01 + wxv.snow * 0.014;
+  for (const m of snowMats) m.emissive.setScalar(snowCover * 0.55 * (0.25 + day * 0.75));
   const night = day < 0.35;
   for (const l of lamps) l.intensity = night ? 14 : 0;
   for (const m of lampMats) m.emissiveIntensity = night ? 1.6 : 0.1;
 }
+
+// --- частицы дождя и снега (летят вокруг камеры)
+const RN = IS_TOUCH ? 1400 : 3200, SN = IS_TOUCH ? 900 : 2000;
+const rainPos = new Float32Array(RN * 6), rainXYZ = new Float32Array(RN * 3);
+const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rainMesh = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({color: 0xaebfd0, transparent: true, opacity: 0.5, fog: false}));
+rainMesh.frustumCulled = false; scene.add(rainMesh);
+const snowPos = new Float32Array(SN * 3), snowPh = new Float32Array(SN);
+const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+const flakeTex = canvasTex(16, 16, g => { const gr = g.createRadialGradient(8, 8, 0, 8, 8, 8); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); });
+const snowMesh = new THREE.Points(snowGeo, new THREE.PointsMaterial({map: flakeTex, size: 0.13, transparent: true, depthWrite: false, color: 0xffffff, fog: false}));
+snowMesh.frustumCulled = false; scene.add(snowMesh);
+for (let i = 0; i < RN; i++) { rainXYZ[i * 3] = rnd(-22, 22); rainXYZ[i * 3 + 1] = rnd(0, 26); rainXYZ[i * 3 + 2] = rnd(-22, 22); }
+for (let i = 0; i < SN; i++) { snowPos[i * 3] = rnd(-20, 20); snowPos[i * 3 + 1] = rnd(0, 18); snowPos[i * 3 + 2] = rnd(-20, 20); snowPh[i] = Math.random() * 6.28; }
+let rainSrc = null, rainGain = null;
+function indoors() { const c = camera.position; return where === 'home' || (c.x > 34 * T && c.x < 41 * T && c.z > 10 * T && c.z < 17 * T); }
+function updateWeather(dt) {
+  if (wxMode === 'auto') {
+    wxT -= dt;
+    if (wxT <= 0) {
+      wxT = 150 + Math.random() * 200;
+      const r = Math.random(), next = r < 0.3 ? 'clear' : r < 0.5 ? 'cloudy' : r < 0.68 ? 'rain' : r < 0.78 ? 'storm' : r < 0.9 ? 'snow' : 'fog';
+      if (next !== wxCur) { wxCur = next; if (started && onStreet()) say('', WX_SAY[next], 3); }
+    }
+  } else wxCur = wxMode;
+  const tg = WX[wxCur], k = Math.min(1, dt * 0.12);
+  for (const key of ['cloud', 'over', 'rain', 'snow', 'fog', 'storm']) wxv[key] += (tg[key] - wxv[key]) * k;
+  skyU.tm.value += dt;
+  // снег копится на земле и крышах, тает без снегопада
+  snowCover = clamp(snowCover + (wxv.snow > 0.5 ? dt / 70 : -dt / 120), 0, 1);
+  // молнии и гром
+  flashV = Math.max(0, flashV - dt * 4); skyU.flash.value = flashV * 0.8;
+  if (wxv.storm > 0.6) { stormT -= dt; if (stormT <= 0) { stormT = rnd(6, 16); flashV = 1; setTimeout(() => { flashV = 0.7; }, 120); setTimeout(() => sfx('thunder', indoors() ? 0.5 : 1), rnd(400, 2200)); } }
+  $('lightning').style.opacity = indoors() ? 0 : flashV * 0.4;
+  const cp = camera.position, inside = indoors();
+  // дождь
+  const rc = inside ? 0 : Math.min(RN, Math.floor(RN * Math.min(1, wxv.rain)));
+  rainMesh.visible = rc > 0; rainGeo.setDrawRange(0, rc * 2);
+  if (rc > 0) {
+    const fall = 22 * dt, wind = 0.12 * wxv.rain;
+    for (let i = 0; i < rc; i++) {
+      let y = rainXYZ[i * 3 + 1] - fall; if (y < 0) y += 26; rainXYZ[i * 3 + 1] = y;
+      const x = cp.x + rainXYZ[i * 3], z = cp.z + rainXYZ[i * 3 + 2], yy = cp.y - 6 + y, o = i * 6;
+      rainPos[o] = x + wind; rainPos[o + 1] = yy + 0.55; rainPos[o + 2] = z; rainPos[o + 3] = x; rainPos[o + 4] = yy; rainPos[o + 5] = z;
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+  // снег
+  const sc = inside ? 0 : Math.min(SN, Math.floor(SN * Math.min(1, wxv.snow)));
+  snowMesh.visible = sc > 0; snowGeo.setDrawRange(0, sc);
+  if (sc > 0) {
+    const t = performance.now() / 1000;
+    for (let i = 0; i < sc; i++) {
+      const o = i * 3; let x = snowPos[o] + Math.sin(t * 0.8 + snowPh[i]) * 0.6 * dt, y = snowPos[o + 1] - 1.3 * dt, z = snowPos[o + 2] + Math.cos(t * 0.6 + snowPh[i]) * 0.5 * dt;
+      const ax = x - cp.x, az = z - cp.z;
+      if (y < 0 || Math.abs(ax) > 20 || Math.abs(az) > 20 || y > cp.y + 14) { x = cp.x + rnd(-20, 20); z = cp.z + rnd(-20, 20); y = y < 0 ? cp.y + rnd(8, 14) : cp.y + rnd(-1, 14); }
+      snowPos[o] = x; snowPos[o + 1] = y; snowPos[o + 2] = z;
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+  }
+  // шум дождя
+  if (AC && !rainSrc) {
+    const n = AC.sampleRate * 2, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); let l = 0;
+    for (let i = 0; i < n; i++) { l = l * 0.6 + (Math.random() * 2 - 1) * 0.4; d[i] = l; }
+    rainSrc = AC.createBufferSource(); rainSrc.buffer = b; rainSrc.loop = true; rainGain = AC.createGain(); rainGain.gain.value = 0;
+    rainSrc.connect(rainGain).connect(AC.destination); rainSrc.start();
+  }
+  if (rainGain) rainGain.gain.value = clamp(wxv.rain, 0, 1.4) * (inside ? 0.06 : 0.2) * (paused || !started ? 0 : 1);
+}
+function wxBtns() { for (const id of ['bWx', 'pWx']) $(id).textContent = 'ПОГОДА: ' + (wxMode === 'auto' ? 'АВТО' : WX[wxMode].name); }
 
 // ============================================================ мир: большая карта из 2D-версии (130×92 клеток)
 let MAP = null;
@@ -410,7 +506,7 @@ function buildCity() {
   // земля
   const gw = (W + 40) * T, gd = (H + 40) * T, gg = new THREE.PlaneGeometry(gw, gd); gg.rotateX(-Math.PI / 2);
   const guv = gg.attributes.uv; for (let i = 0; i < guv.count; i++) guv.setXY(i, guv.getX(i) * gw / T, guv.getY(i) * gd / T);
-  const gm = new THREE.Mesh(gg, mat2d('F_grass')); gm.position.set(W * T / 2, 0, H * T / 2); gm.receiveShadow = true; world.add(gm);
+  const gm = new THREE.Mesh(gg, mat2d('F_grass')); snowMats.push(gm.material); gm.position.set(W * T / 2, 0, H * T / 2); gm.receiveShadow = true; world.add(gm);
   let k = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const id = wid(x, y);
@@ -457,6 +553,7 @@ function buildCity() {
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setIndex(b.i);
     const isFloor = n.startsWith('F_'), m = new THREE.Mesh(g, n === 'roof' ? cmat(0x5d5a55) : mat2d(n));
+    if ((isFloor || n === 'roof') && !snowMats.includes(m.material)) snowMats.push(m.material);
     m.castShadow = !isFloor; m.receiveShadow = true; world.add(m);
   }
   woodRoofs(); roadMarks();
@@ -480,6 +577,7 @@ function buildFenceCell(x, y, id) {
 function woodRoofs() {
   const seen = new Set(), isW = (x, y) => { const id = wid(x, y); return id && /^T_wood(\d|Plain)$/.test(t0n(id)); };
   const roofM = [new THREE.MeshLambertMaterial({color: 0x7a3b2a, side: THREE.DoubleSide}), new THREE.MeshLambertMaterial({color: 0x4f6b4a, side: THREE.DoubleSide}), new THREE.MeshLambertMaterial({color: 0x8a8a8a, side: THREE.DoubleSide})];
+  snowMats.push(...roofM);
   let n = 0;
   for (let y = 0; y < MAP.h; y++) for (let x = 0; x < MAP.w; x++) {
     if (!isW(x, y) || seen.has(y * MAP.w + x)) continue;
@@ -919,6 +1017,11 @@ function buildPerson(L) {
     if (L.longHair) sphM(head, 0.12, [0, -0.06, 0.05], hm, [1, 1.3, 0.8]);
     if (L.hood) sphM(head, 0.15, [0, -0.02, 0.07], mt, [1, 1, 0.9], 10);
   }
+  if (L.umbrella) {
+    const ug = new THREE.Group(); ug.position.set(0.14, 1.28, -0.2); body.add(ug); parts.umbrella = ug; ug.visible = false;
+    cyl(0.012, 0.012, 0.95, [0, 0.47, 0], lam(0x222222), ug, 5);
+    const can = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.28, 10, 1, true), new THREE.MeshLambertMaterial({color: L.umbrella, side: THREE.DoubleSide})); can.position.y = 1.0; can.castShadow = true; ug.add(can);
+  }
   if (L.phones) { for (const s of [-1, 1]) sphM(head, 0.045, [s * 0.115, 0, 0.005], lam(L.phones), [0.6, 1, 1], 8); const band = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.012, 4, 12, Math.PI), lam(L.phones)); band.position.set(0, 0, 0.005); head.add(band); }
   if (L.sit) {
     parts.legL.rotation.x = parts.legR.rotation.x = 1.45;
@@ -1164,6 +1267,11 @@ class Npc {
       }
     }
     mx *= legMul; mz *= legMul;
+    if (P.umbrella) {
+      const wet = wxv.rain > 0.35 && this.state !== 'flee';
+      if (P.umbrella.visible !== wet) { P.umbrella.visible = wet; }
+      if (wet) { mx *= 1.35; mz *= 1.35; }
+    }
     if (this.dizzy > 0) { mx += Math.sin(performance.now() / 180) * 0.8; mz += Math.cos(performance.now() / 230) * 0.8; }
     const k = Math.min(1, dt * 8);
     this.vx += (mx - this.vx) * k; this.vz += (mz - this.vz) * k;
@@ -1177,7 +1285,8 @@ class Npc {
     const sw = Math.sin(this.walk) * Math.min(1, hv) * 0.7;
     P.legL.rotation.x = sw * (1 - 0.6 * this.inj.legL); P.legR.rotation.x = -sw * (1 - 0.6 * this.inj.legR);
     P.kneeL.rotation.x = -Math.max(0, -sw) * 1.3 * (1 - 0.5 * this.inj.legL); P.kneeR.rotation.x = -Math.max(0, sw) * 1.3 * (1 - 0.5 * this.inj.legR);
-    if (P.armR.rotation.x < 1) { P.armR.rotation.x = -sw * 0.7 * (1 - armR); P.armR.rotation.z = armR * 0.12; P.elbowR.rotation.x = 0.25 * (1 - armR); }
+    if (P.umbrella && P.umbrella.visible) { P.armR.rotation.x = 0.75; P.elbowR.rotation.x = 1.0; }
+    else if (P.armR.rotation.x < 1) { P.armR.rotation.x = -sw * 0.7 * (1 - armR); P.armR.rotation.z = armR * 0.12; P.elbowR.rotation.x = 0.25 * (1 - armR); }
     P.armL.rotation.x = sw * 0.7 * (1 - this.inj.armL); P.armL.rotation.z = -this.inj.armL * 0.12; P.elbowL.rotation.x = (0.25 + Math.max(0, sw) * 0.5) * (1 - this.inj.armL);
     const limp = (this.inj.legR - this.inj.legL) * Math.abs(Math.sin(this.walk)) * Math.min(1, hv) * 0.12;
     P.body.rotation.z = limp + (this.dizzy > 0 ? Math.sin(performance.now() / 160) * 0.1 : 0);
@@ -1229,7 +1338,7 @@ function spawnPeople() {
         e.name === 'Баба Нюра' ? ['Ох, молодёжь пошла...', 'Шаурму эту вашу не ешь! Ешь пирожки!', 'Опять гопники у гаражей сидят.', 'Вот в наше время колбаса была по 2.20!'] : ['Ты с какого двора, милок?', 'Вчера опять гопота толпой бегала, орали «АЙДА» на весь район!', 'Нюрке привет передавай.']);
       if (e.name === 'Баба Нюра') { b.state = 'sit'; b.obj.rotation.y = 0; } else { b.state = 'stand'; }
     } else if (e.kind === 'civ' && !e.img) {
-      const lk = (PED_LOOKS[e.name] || PED_LOOKS['Парень в худи'])(); lk.label = 'Поговорить с прохожим';
+      const lk = (PED_LOOKS[e.name] || PED_LOOKS['Парень в худи'])(); lk.label = 'Поговорить с прохожим'; lk.umbrella = [0x1a1a1a, 0xb8241c, 0x2a5ab8, 0x2a8a4a, 0x8a2a8a][Math.random() * 5 | 0];
       const p = new Npc('ped', lk, x, z, e.name, PED_LINES); p.radius = 14; p.speed = rnd(1.1, 1.6); p.label = 'Поговорить: ' + e.name.toLowerCase();
     } else if (e.img === 'grisha') {
       const g = new Npc('civ', {top: 0x6a2a2a, bottom: 0x222222, cap: 0x222222, mustache: 0x2a1a10}, x, z, 'Продавец Гриша', ['Авторынок! Запорожец — 300, Жигули — 700, Волга — 1500. Подходи к машине и жми E.']);
@@ -1727,7 +1836,9 @@ $('bNew').onclick = () => { homeSpawn(); begin(); say('Мама (записка)
 $('bCont').onclick = () => { loadGame(); begin(); };
 $('pRes').onclick = () => setPause(false);
 function bloodBtns() { for (const id of ['bBlood', 'pBlood']) $(id).textContent = 'КРОВЬ: ' + (BLOOD ? 'ВКЛ' : 'ВЫКЛ'); }
-for (const id of ['bBlood', 'pBlood']) $(id).onclick = () => { BLOOD = !BLOOD; localStorage.setItem('dvor3d_blood', BLOOD ? '1' : '0'); bloodBtns(); };
+for (const id of ['bBlood', 'pBlood']) $(id).onclick = () => { BLOOD = !BLOOD; localStorage.setItem('dvor3d_blood', BLOOD ? '1' : '0'); bloodBtns();
+for (const id of ['bWx', 'pWx']) $(id).onclick = () => { wxMode = WX_ORDER[(WX_ORDER.indexOf(wxMode) + 1) % WX_ORDER.length]; localStorage.setItem('dvor3d_wx', wxMode); if (wxMode !== 'auto') wxCur = wxMode; wxBtns(); };
+wxBtns(); };
 bloodBtns();
 $('pSave').onclick = () => saveGame(true);
 $('pMenu').onclick = () => { saveGame(false); paused = false; started = false; $('pause').style.display = 'none'; $('hud').style.display = 'none'; $('hands').style.display = 'none'; showStart(); };
@@ -1778,6 +1889,7 @@ function initAudio() {
     step: mk(0.06, (t, p) => r() * 0.12 * (1 - p)),
     shot: mk(0.3, (t, p) => (r() * 0.9 * Math.exp(-p * 9) + Math.sin(t * 6.283 * 70) * 0.6 * Math.exp(-p * 6))),
     meow: mk(0.45, (t, p) => Math.sin(t * 6.283 * (500 + Math.sin(p * 3.14) * 300)) * 0.3 * Math.sin(p * 3.14)),
+    thunder: mk(2.8, (t, p) => { const r0 = r(); return (r0 * 0.5 + Math.sin(t * 6.283 * 38) * 0.3) * Math.exp(-p * 2.5) * (0.6 + 0.4 * Math.sin(t * 9)) * (p < 0.04 ? p / 0.04 : 1); }),
     crash: mk(0.35, (t, p) => (r() * 0.6 + Math.sin(t * 6.283 * 60) * 0.4) * (1 - p)),
   });
 }
@@ -1853,7 +1965,8 @@ function frame(now) {
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   }
   sky.position.copy(camera.position);
-  if (Math.floor(now / 250) !== Math.floor((now - dt * 1000) / 250)) { updateDaylight(); updateLampPool(); }
+  updateWeather(dt);
+  if (Math.floor(now / 250) !== Math.floor((now - dt * 1000) / 250) || flashV > 0) { updateDaylight(); updateLampPool(); }
   if (sun.userData.dir) { sun.position.copy(camera.position).addScaledVector(sun.userData.dir, 100); sun.target.position.copy(camera.position); }
   // подсказка (раз в 0.15 с)
   hintT -= dt;
@@ -1867,7 +1980,7 @@ function frame(now) {
   if (zoneT > 0 && (zoneT -= dt) <= 0) $('zone').style.opacity = 0;
   const hu = $('hurt'); if (+hu.style.opacity > 0) hu.style.opacity = Math.max(0, +hu.style.opacity - dt * 2);
   const hh = Math.floor(timeOfDay * 24), mm = Math.floor(timeOfDay * 1440 % 60);
-  $('clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  $('clock').textContent = WX[wxCur].icon + ' ' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
   if (started) { drawHands(now); drawRadar(); }
   renderer.render(scene, camera);
 }
@@ -1908,7 +2021,7 @@ requestAnimationFrame(frame);
 // отладка для проверочных скриншотов
 window.__dbg = {
   view(x, z, yaw, pitch = 0, w = 'street') { setPlayer(x * T, z * T, yaw, pitch); where = w; if (car) exitCar(); },
-  home() { homeSpawn(); }, time(t) { timeOfDay = t; updateDaylight(); }, drive() { enterCar(CARS[0]); },
+  home() { homeSpawn(); }, wx(m) { wxMode = m; wxCur = m; Object.assign(wxv, WX[m]); if (m === 'snow') snowCover = 1; updateDaylight(); }, time(t) { timeOfDay = t; updateDaylight(); }, drive() { enterCar(CARS[0]); },
   carView(i, x, z, yaw) { const c = CARS[i]; setPlayer(x, z, yaw, -0.1); where = 'street'; },
   punch() { startPunch(1); }, shoot() { shoot(); }, give() { hasGun = true; ammo = 30; weapon = 'gun'; updateHud(); }, wanted(v) { if (v) setWanted('тест'); else wanted = false; }, get W() { return wanted; }, get st() { return {paused, started, inShop, car: !!car, punch: [...punch], aim: (aimTarget(1.9) || {}).label}; }, get CARS() { return CARS; }, near, get rag() { return NPCS.filter(n => n.rag).length; }, get NPCS() { return NPCS; }, T, AP, setPlayer, eat, inv, player,
 };
