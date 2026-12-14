@@ -21,6 +21,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #clock{font:900 30px Impact,'Arial Black',sans-serif;letter-spacing:1px;color:#e8e8e8}
 #hpw{width:150px;height:14px;background:#3a0a0a;border:3px solid #000}
 #hpf{height:100%;background:#b4191d;width:100%}
+#ammo{font:900 20px Impact,'Arial Black',sans-serif;color:#ddd}
+#stars{font:900 30px Impact,sans-serif;color:#ffd23f;letter-spacing:2px;min-height:4px}
+@keyframes blink{from{opacity:1}to{opacity:.35}}
+#stars.on{animation:blink .5s infinite alternate}
 #money{font:900 32px Impact,'Arial Black',sans-serif;color:#2e7d32;letter-spacing:1px}
 #radar{position:fixed;left:18px;bottom:18px;width:170px;height:170px;pointer-events:none}
 #help{position:fixed;top:14px;left:14px;max-width:380px;background:rgba(0,0,0,.78);padding:10px 14px;font-size:16px;line-height:1.35;border-radius:3px;display:none}
@@ -64,6 +68,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #tUse{right:130px;bottom:150px}
 #tJump{right:130px;bottom:50px}
 #tRun{right:30px;bottom:18px;width:64px;height:64px;font-size:13px}
+#tGun{right:30px;bottom:220px;width:60px;height:60px;font-size:24px}
 #tPause{right:50%;top:10px;width:48px;height:48px;margin-right:-24px;font-size:18px}
 body.touch #radar{width:120px;height:120px;left:12px;top:12px;bottom:auto}
 body.touch #help{top:140px;font-size:14px;max-width:300px}
@@ -78,11 +83,12 @@ body.touch #speed{right:auto;left:50%;bottom:auto;top:110px;transform:translateX
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hands"><img id="hl" src="ui/handL.png"><img id="hr" src="ui/handR.png"><img id="hv" style="display:none"></div>
+<div id="hands"><img id="hl" src="ui/handL.png"><img id="hr" src="ui/handR.png"><img id="hv" style="display:none"><img id="hg" src="ui/gun.png" style="display:none"></div>
+<div id="flash" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 55% 62%,rgba(255,230,150,.55),transparent 35%)"></div>
 <div id="hud">
   <div id="cross"></div>
   <canvas id="radar" width="340" height="340"></canvas>
-  <div id="topr" class="o"><div id="weap"><img src="ui/handR.png"></div><div id="stat"><div id="clock">08:00</div><div id="hpw"><div id="hpf"></div></div><div id="money">₽00000150</div></div></div>
+  <div id="topr" class="o"><div id="weap"><img src="ui/handR.png"></div><div id="stat"><div id="clock">08:00</div><div id="hpw"><div id="hpf"></div></div><div id="money">₽00000150</div><div id="ammo"></div><div id="stars"></div></div></div>
   <div id="help"></div>
   <div id="sub" class="o"></div>
   <div id="msg" class="o"></div>
@@ -98,6 +104,7 @@ body.touch #speed{right:auto;left:50%;bottom:auto;top:110px;transform:translateX
   <div class="tb" id="tJump">⤒</div>
   <div class="tb" id="tRun">БЕГ</div>
   <div class="tb" id="tPause">❚❚</div>
+  <div class="tb" id="tGun" style="display:none">🔫</div>
 </div>
 <div id="fade"></div>
 <div class="panel" id="start">
@@ -105,13 +112,14 @@ body.touch #speed{right:auto;left:50%;bottom:auto;top:110px;transform:translateX
   <div class="sub">Слово Чушпана</div>
   <button class="btn" id="bCont">ПРОДОЛЖИТЬ</button>
   <button class="btn" id="bNew">НОВАЯ ИГРА</button>
+  <button class="btn" id="bBlood">КРОВЬ: ВЫКЛ</button>
   <div class="gfx" id="gfx"><button class="btn" data-q="low">НИЗКАЯ</button><button class="btn" data-q="mid">СРЕДНЯЯ</button><button class="btn" data-q="high">ВЫСОКАЯ</button></div>
-  <p id="keys">WASD — ходить · мышь — смотреть · Shift — бег · Пробел — прыжок<br>ЛКМ / ПКМ — удар · E — двери, люди, машина · 1–6 — еда · F — сохранить · Esc — пауза</p>
+  <p id="keys">WASD — ходить · мышь — смотреть · Shift — бег · Пробел — прыжок<br>ЛКМ / ПКМ — удар (или выстрел) · Q — пистолет/кулаки · E — двери, люди, машина · 1–7 — еда · F — сохранить · Esc — пауза</p>
   <p>Ты дома, в квартире №47. Сходи в «Продукты» за шаурмой.<br>Твоя красная «копейка» стоит у гаражей. Осторожно с гопниками!</p>
   <p><a href="../" style="color:#e9c46a;pointer-events:auto">← 2D-версия игры</a></p>
 </div>
 <div class="panel" id="pause"><h2>ПАУЗА</h2>
-  <button class="btn" id="pRes">ПРОДОЛЖИТЬ</button><button class="btn" id="pSave">СОХРАНИТЬ</button><button class="btn" id="pMenu">ГЛАВНОЕ МЕНЮ</button></div>
+  <button class="btn" id="pRes">ПРОДОЛЖИТЬ</button><button class="btn" id="pSave">СОХРАНИТЬ</button><button class="btn" id="pBlood">КРОВЬ: ВЫКЛ</button><button class="btn" id="pMenu">ГЛАВНОЕ МЕНЮ</button></div>
 <div class="panel" id="shop"></div>
 <div id="load">ЗАГРУЗКА...</div>
 
@@ -215,28 +223,40 @@ const plateTex = canvasTex(128, 28, (g) => {
   g.fillStyle = '#111'; g.font = 'bold 20px Arial'; g.textBaseline = 'middle'; g.fillText('А 4 7 4 7 ОД', 8, 15);
 });
 
-// ============================================================ столкновения (прямоугольники на плоскости XZ)
-const colliders = [];
-function addCollider(x0, z0, x1, z1) { colliders.push({x0, z0, x1, z1}); }
+// ============================================================ столкновения (прямоугольники на плоскости XZ, с сеткой для скорости)
+const colliders = [], CG = new Map(), CGS = 8;
+function addCollider(x0, z0, x1, z1) {
+  const b = {x0, z0, x1, z1}; colliders.push(b);
+  for (let gx = Math.floor(x0 / CGS); gx <= Math.floor(x1 / CGS); gx++)
+    for (let gz = Math.floor(z0 / CGS); gz <= Math.floor(z1 / CGS); gz++) {
+      const k = gx * 10000 + gz; let a = CG.get(k); if (!a) CG.set(k, a = []); a.push(b);
+    }
+}
+function* nearCols(x0, z0, x1, z1) {
+  for (let gx = Math.floor(x0 / CGS); gx <= Math.floor(x1 / CGS); gx++)
+    for (let gz = Math.floor(z0 / CGS); gz <= Math.floor(z1 / CGS); gz++) { const a = CG.get(gx * 10000 + gz); if (a) yield* a; }
+}
 function pushOut(p, r) {                       // p = {x,z}; возвращает true если было столкновение
   let hit = false;
-  for (const b of colliders) {
+  for (const b of nearCols(p.x - r, p.z - r, p.x + r, p.z + r)) {
     if (p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
     const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1);
     let dx = p.x - cx, dz = p.z - cz; const d2 = dx * dx + dz * dz;
     if (d2 >= r * r) continue;
     hit = true;
     if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; }
-    else {                                     // центр внутри прямоугольника — выталкиваем по ближайшей стороне
-      const opts = [[p.x - b.x0, -1, 0], [b.x1 - p.x, 1, 0], [p.z - b.z0, 0, -1], [b.z1 - p.z, 0, 1]].sort((a, b) => a[0] - b[0]);
-      const o = opts[0]; if (o[1]) p.x = o[1] < 0 ? b.x0 - r : b.x1 + r; else p.z = o[2] < 0 ? b.z0 - r : b.z1 + r;
+    else {
+      const o = [[p.x - b.x0, -1, 0], [b.x1 - p.x, 1, 0], [p.z - b.z0, 0, -1], [b.z1 - p.z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
+      if (o[1]) p.x = o[1] < 0 ? b.x0 - r : b.x1 + r; else p.z = o[2] < 0 ? b.z0 - r : b.z1 + r;
     }
   }
   return hit;
 }
-function segBlocked(ax, az, bx, bz) {         // проверка: перекрыт ли отрезок стеной (для взаимодействий)
-  for (const b of colliders) {
-    let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az; let ok = true;
+function segBlocked(ax, az, bx, bz) {         // перекрыт ли отрезок стеной
+  const dx = bx - ax, dz = bz - az;
+  for (const b of nearCols(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz))) {
+    if (b.x1 - b.x0 < 0.6 && b.z1 - b.z0 < 0.6) continue;   // стволы и столбы не закрывают обзор
+    let t0 = 0, t1 = 1, ok = true;
     for (const [p, d, lo, hi] of [[ax, dx, b.x0, b.x1], [az, dz, b.z0, b.z1]]) {
       if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) { ok = false; break; } }
       else { let ta = (lo - p) / d, tb = (hi - p) / d; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) { ok = false; break; } }
@@ -340,82 +360,173 @@ function updateDaylight() {
   for (const m of lampMats) m.emissiveIntensity = night ? 1.6 : 0.1;
 }
 
-// ============================================================ мир: земля, дорога, двор
-function buildGround() {
-  groundRect(-25, -25, 70, 62, wmat('f_grass'), 0);
-  const asph = wmat('f_asphalt');
-  groundRect(4, 6, 41, 7, asph, 0.02); groundRect(30, 8, 31, 35, asph, 0.02);
-  groundRect(4, 21, 29, 26, asph, 0.02); groundRect(33, 22, 41, 31, asph, 0.02);
-  groundRect(4, 5, 29, 5, wmat('f_walk'), 0.03); groundRect(32, 8, 33, 20, wmat('f_walk'), 0.03);
-  groundRect(10, 8, 10, 20, wmat('f_dirt'), 0.025); groundRect(4, 14, 29, 14, wmat('f_dirt'), 0.025);
-  rr(4, 6, 41, 7, '#4a4a4e'); rr(30, 8, 31, 35, '#4a4a4e'); rr(4, 21, 29, 26, '#4a4a4e'); rr(33, 22, 41, 31, '#4a4a4e');
-  rr(4, 5, 29, 5, '#8a8a86'); rr(32, 8, 33, 20, '#8a8a86'); rr(10, 8, 10, 20, '#8b7350'); rr(4, 14, 29, 14, '#8b7350');
-}
-function buildYard() {
-  let x = 4, v = 0;
-  while (x <= 29) { const x1 = Math.min(x + 2, 29); tileBox(x, 2, x1, 4, 15, wmat('panel' + (v % 6))); x = x1 + 1; v++; }
-  tileBox(4, 2, 29, 4, 0.4, cmat(0x5a5a55), 15, false);
-  rr(4, 2, 29, 4, '#c9b48e');
-  for (const [tx_, img, label, fn] of [[10, 'entr1', 'Зайти домой (кв. 47)', enterHome], [22, 'entr2', 'Подъезд №2', () => say('', 'Домофон не работает, а код никто не помнит.')]]) {
-    const cx = (tx_ + 0.5) * T;
-    addQuad([cx, 1.5, 5 * T + 0.03], 3, 3, [0, 0, 1], qmat(img));
-    addBox([cx, 3.05, 5 * T + 0.6], [3.4, 0.15, 1.2], cmat(0x6b6b66), {collide: false});
-    useBody([cx, 1.2, 5 * T + 0.1], [2, 2.4, 0.3], label, fn);
+// ============================================================ мир: большая карта из 2D-версии (130×92 клеток)
+let MAP = null;
+const tex2dCache = {};
+function tex2d(name) {
+  if (!tex2dCache[name]) {
+    const t = loader.load('tex2d/' + name + '.png');
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    tex2dCache[name] = t;
   }
+  return tex2dCache[name];
 }
-function buildShop() {
-  const br = wmat('brick'), x0 = 34 * T, z0 = 10 * T, z1 = 17 * T, x1 = 41 * T, h = 3.2, th = 0.3;
-  addBox([(x0 + x1) / 2, h / 2, z0 + th / 2], [x1 - x0, h, th], br);
-  addBox([(x0 + x1) / 2, h / 2, z1 - th / 2], [x1 - x0, h, th], br);
-  addBox([x1 - th / 2, h / 2, (z0 + z1) / 2], [th, h, z1 - z0], br);
-  addBox([x0 + th / 2, h / 2, (z0 + 12 * T) / 2], [th, h, 12 * T - z0], br);
-  addBox([x0 + th / 2, h / 2, (13 * T + z1) / 2], [th, h, z1 - 13 * T], br);
-  addBox([x0 + th / 2, (2.5 + h) / 2, 12.5 * T], [th, h - 2.5, T], br, {collide: false});
-  addBox([(x0 + x1) / 2, h + 1.6, (z0 + z1) / 2], [x1 - x0, 3.2, z1 - z0], br, {collide: false});
-  addQuad([x0 - 0.03, h + 1.5, 12.5 * T], 9, 3, [-1, 0, 0], qmat('sign'));
-  for (const zt of [11, 13]) addQuad([x0 - 0.03, 1.6, (zt + 0.5) * T], 3, 3.2, [-1, 0, 0], qmat('shopWin'));
-  // козырёк над входом
-  addBox([x0 - 0.7, 2.75, 12.5 * T], [1.4, 0.1, 3.6], cmat(0x8b2a20), {collide: false});
-  addBox([(x0 + x1) / 2, 0.04, (z0 + z1) / 2], [x1 - x0 - 0.6, 0.06, z1 - z0 - 0.6], wmat('f_shop'), {collide: false, shadow: false});
-  addBox([(x0 + x1) / 2, h - 0.05, (z0 + z1) / 2], [x1 - x0 - 0.6, 0.08, z1 - z0 - 0.6], wmat('f_shopCeil'), {collide: false, shadow: false});
-  addBox([x1 - th - 0.05, h / 2, (z0 + z1) / 2], [0.1, h, z1 - z0 - 0.6], wmat('shelf0'), {collide: false});
-  addBox([(x0 + x1) / 2, h / 2, z0 + th + 0.05], [x1 - x0 - 0.6, h, 0.1], wmat('shelf1'), {collide: false});
-  addBox([(x0 + x1) / 2, h / 2, z1 - th - 0.05], [x1 - x0 - 0.6, h, 0.1], wmat('shopPoster'), {collide: false});
-  addBox([x1 - 3.2, 0.55, (z0 + z1) / 2], [0.9, 1.1, 12], cmat(0x8c5c33));
-  addBox([x1 - 3.2, 1.12, (z0 + z1) / 2], [0.95, 0.06, 12], cmat(0xb4d8e6), {collide: false});
-  useBody([x1 - 3.7, 1.2, (z0 + z1) / 2], [0.2, 1.7, 11], 'Купить у продавщицы Зины', openShop);
-  if (QS.lights) { const l = new THREE.PointLight(0xfff3d6, 10, 16, 1); l.position.set((x0 + x1) / 2, 2.8, (z0 + z1) / 2); scene.add(l); }
-  rr(34, 10, 40, 16, '#a0523a');
+const m2dCache = {};
+function mat2d(name) { return m2dCache[name] ||= new THREE.MeshLambertMaterial({map: tex2d(name)}); }
+function textTex(text, bg, fg, w = 256, h = 64, font = 'bold 40px Arial') {
+  return canvasTex(w, h, g => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2); });
 }
+const wid = (x, y) => (x < 0 || y < 0 || x >= MAP.w || y >= MAP.h) ? 0 : MAP.wall[y * MAP.w + x];
+const tdo = id => MAP.tds[id];
+const t0n = id => tdo(id).t[0];
+const isFenceId = id => !!id && /^T_(fence|woodFence)$/.test(t0n(id));
+const inShopRect = (x, y) => x >= 34 && x <= 40 && y >= 10 && y <= 16;
+const floorAt = (x, y) => (x < 0 || y < 0 || x >= MAP.w || y >= MAP.h) ? 'F_grass' : MAP.floorNames[MAP.floor[y * MAP.w + x]];
+const isPanel = id => !!id && /^T_(panel\d|entr)/.test(t0n(id));
+function wallH(id) { const n = t0n(id); if (/^T_(panel\d|entr)/.test(n)) return 15; if (/^T_tallA/.test(n)) return 24; if (/^T_panelB/.test(n)) return 18; return tdo(id).h * T; }
+function wallLv(id) { const t = tdo(id), n = t.t[0]; if (/^T_(panel\d|entr)/.test(n)) return 5; if (/^T_tallA/.test(n)) return 8; if (/^T_panelB/.test(n)) return 6; return Number.isInteger(t.h) ? t.h : 1; }
+function lvTex(id, k) { const t = tdo(id).t; if (k === 0) return t[0]; if (k === 1) return t[1] || t[0]; return t[2] || t[1] || t[0]; }
+function districtName(x, y) { if (x < 43 && y < 37) return 'Наш двор'; if (y < 43) return x < 86 ? 'Заводской район' : 'Хрущёвки'; return x < 59 ? 'Частный сектор' : x < 86 ? 'Школа №5' : 'Рынок'; }
+function prepMap() {
+  const W = MAP.w, set = (x, y, id) => { MAP.wall[y * W + x] = id; };
+  const plain = Object.keys(MAP.tds).find(k => MAP.tds[k].t[0] === 'T_panel1') | 0;
+  // наша пятиэтажка глубже (3 клетки)
+  for (let x = 4; x <= 29; x++) for (const y of [2, 3]) set(x, y, wid(x, 4) && !/entr/.test(t0n(wid(x, 4))) ? wid(x, 4) : plain);
+  // хрущёвки на 2 клетки в глубину
+  for (const y of [12, 24, 36]) for (let x = 88; x <= 125; x++) if (isPanel(wid(x, y)) && !wid(x, y - 1) && floorAt(x, y - 1) === 'F_grass') set(x, y - 1, /entr/.test(t0n(wid(x, y))) ? plain : wid(x, y));
+}
+function solidCell(x, y) { const id = wid(x, y); return !!id && !isFenceId(id) && !inShopRect(x, y); }
+
 const GARAGE_SAY = ['Закрыто. Это гараж дяди Вити.', 'Из гаража пахнет бензином и солёными огурцами.', 'На двери мелом: «НЕ ПАРКОВАТЬСЯ!»', 'Заперто на огромный амбарный замок.', 'Внутри кто-то стучит молотком.'];
-function buildGarages() {
-  for (let k = 0; k < 20; k++) {
-    const tx_ = 5 + k;
-    tileBox(tx_, 27, tx_, 28, 2.6, wmat('garageBack'));
-    addQuad([(tx_ + 0.5) * T, 1.3, 27 * T - 0.03], 3, 2.6, [0, 0, -1], qmat('garage' + k));
-    useBody([(tx_ + 0.5) * T, 1.3, 27 * T - 0.1], [2.8, 2.6, 0.2], 'Гараж №' + (31 + k), () => say('Гараж №' + (31 + k), GARAGE_SAY[k % GARAGE_SAY.length]));
+function buildCity() {
+  const W = MAP.w, H = MAP.h, buckets = new Map();
+  const B = n => { let b = buckets.get(n); if (!b) buckets.set(n, b = {p: [], n: [], u: [], i: []}); return b; };
+  const quad = (b, v0, v1, v2, v3, nx, ny, nz, us = 1, vs = 1) => {
+    const o = b.p.length / 3; b.p.push(...v0, ...v1, ...v2, ...v3);
+    for (let k = 0; k < 4; k++) b.n.push(nx, ny, nz);
+    b.u.push(0, 0, us, 0, us, vs, 0, vs); b.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  };
+  const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  // земля
+  const gw = (W + 40) * T, gd = (H + 40) * T, gg = new THREE.PlaneGeometry(gw, gd); gg.rotateX(-Math.PI / 2);
+  const guv = gg.attributes.uv; for (let i = 0; i < guv.count; i++) guv.setXY(i, guv.getX(i) * gw / T, guv.getY(i) * gd / T);
+  const gm = new THREE.Mesh(gg, mat2d('F_grass')); gm.position.set(W * T / 2, 0, H * T / 2); gm.receiveShadow = true; world.add(gm);
+  let k = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const id = wid(x, y);
+    if (!id || isFenceId(id)) {                                   // пол
+      const f = floorAt(x, y);
+      if (f !== 'F_grass') { const h = f === 'F_rails' ? 0.04 : 0.02; quad(B(f), [x * T, h, (y + 1) * T], [(x + 1) * T, h, (y + 1) * T], [(x + 1) * T, h, y * T], [x * T, h, y * T], 0, 1, 0); }
+      if (f === 'F_rails') addCollider(x * T, y * T, (x + 1) * T, (y + 1) * T);
+      if (isFenceId(id)) buildFenceCell(x, y, id);
+      continue;
+    }
+    if (inShopRect(x, y)) continue;
+    const Hh = wallH(id), L = wallLv(id), lh = Hh / L, cx = (x + 0.5) * T, cz = (y + 0.5) * T;
+    const garage = /^T_gar(age\d+|Open)$/.test(t0n(id));
+    for (const [dx, dz] of DIRS) {
+      const nx = x + dx, ny = y + dz, nid = wid(nx, ny);
+      const nh = (nid && !isFenceId(nid) && !inShopRect(nx, ny)) ? wallH(nid) : 0;
+      if (nh >= Hh) continue;
+      const rx = dz, rz = -dx, fx = cx + dx * T / 2, fz = cz + dz * T / 2;
+      const lx = fx - rx * T / 2, lz = fz - rz * T / 2, rX = fx + rx * T / 2, rZ = fz + rz * T / 2;
+      for (let l = 0; l < L; l++) {
+        const y0 = l * lh, y1 = (l + 1) * lh; if (y1 <= nh + 0.01) continue;
+        let tn = lvTex(id, l); if (garage && dz !== -1) tn = 'T_garageBack';
+        quad(B(tn), [lx, y0, lz], [rX, y0, rZ], [rX, y1, rZ], [lx, y1, lz], dx, 0, dz);
+      }
+      // балконы на хрущёвках и нашей пятиэтажке
+      if (isPanel(id) && !/entr/.test(t0n(id)) && dz !== 0 && !nid) for (let l = 1; l < 5; l++) if (((x * 7 + y * 13 + l * 3) % 7) < 2) balcony(cx, l * 3 + 0.02, fz, dz, k++);
+    }
+    quad(B('roof'), [x * T, Hh, (y + 1) * T], [(x + 1) * T, Hh, (y + 1) * T], [(x + 1) * T, Hh, y * T], [x * T, Hh, y * T], 0, 1, 0);
+    if (isPanel(id) && (x * 5 + y * 3) % 9 === 0) antenna(cx, Hh, cz);
+    // что можно «нажать» на стене
+    const lab = tdo(id).label, tn0 = t0n(id);
+    if (tn0 === 'T_entr1') useBody([cx, 1.2, cz], [T + 0.3, 2.4, T + 0.3], 'Зайти домой (кв. 47)', enterHome);
+    else if (tn0 === 'T_entr2') useBody([cx, 1.2, cz], [T + 0.3, 2.4, T + 0.3], 'Подъезд', () => say('', 'Домофон не работает, а код никто не помнит.'));
+    else if (tn0 === 'T_schDoorOut') useBody([cx, 1.2, cz], [T + 0.3, 2.4, T + 0.3], 'Зайти в школу №5', () => say('Вахтёрша', 'Школа закрыта, каникулы! Приходи потом.'));
+    else if (tn0 === 'T_facDoor') useBody([cx, 1.2, cz], [T + 0.3, 2.4, T + 0.3], 'Проходная завода', () => say('Вахтёр', 'Посторонним вход воспрещён! Пропуск есть?'));
+    else if (tn0 === 'T_vokDoor') useBody([cx, 1.2, cz], [T + 0.3, 2.4, T + 0.3], 'Вокзал', () => say('Кассирша', 'Поезд на ремонте. Приходите позже.'));
+    else if (garage) { const gk = (x - 5) % 20, open = tn0 === 'T_garOpen';
+      useBody([cx, 1.2, cz - 0.15], [T, 2.4, T + 0.1], open ? 'Гараж №44 приоткрыт...' : 'Гараж №' + (31 + gk), () => open ? say('', 'Внутри темно и пахнет сыростью... Оттуда кто-то дышит. Лучше не сейчас.') : say('Гараж №' + (31 + gk), GARAGE_SAY[gk % GARAGE_SAY.length])); }
   }
-  tileBox(5, 27, 24, 28, 0.15, cmat(0x2e2e2e), 2.6, false);
-  addBox([15 * T, 2.6, 27 * T - 0.25], [20 * T, 0.08, 0.5], cmat(0x3a3a3a), {collide: false});
-  rr(5, 27, 24, 28, '#7d7468');
+  // коллизии стен: склеиваем клетки рядами
+  for (let y = 0; y < H; y++) { let s = -1; for (let x = 0; x <= W; x++) { const so = x < W && solidCell(x, y); if (so && s < 0) s = x; if (!so && s >= 0) { addCollider(s * T, y * T, x * T, (y + 1) * T); s = -1; } } }
+  for (const [n, b] of buckets) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setIndex(b.i);
+    const isFloor = n.startsWith('F_'), m = new THREE.Mesh(g, n === 'roof' ? cmat(0x5d5a55) : mat2d(n));
+    m.castShadow = !isFloor; m.receiveShadow = true; world.add(m);
+  }
+  woodRoofs(); roadMarks();
 }
-function buildFences() {
-  const fm = wmat('fence'), fh = 2.2;
-  addBox([3.5 * T, fh / 2, 20 * T], [0.3, fh, 34 * T], fm); addBox([42.5 * T, fh / 2, 20 * T], [0.3, fh, 34 * T], fm);
-  addBox([23 * T, fh / 2, 36.5 * T], [39 * T, fh, 0.3], fm); addBox([36.5 * T, fh / 2, 3.5 * T], [12 * T, fh, 0.3], fm);
-  for (const b of [[-6, -6, 0, 18, 24, 0], [8, -8, 30, -3, 21, 1], [46, 4, 52, 20, 24, 0], [46, 24, 52, 40, 18, 1], [6, 40, 22, 45, 21, 0], [26, 40, 40, 45, 24, 1], [-8, 22, -3, 38, 18, 0]]) {
-    tileBox(b[0], b[1], b[2], b[3], b[4], wmat('tall' + b[5])); rr(b[0], b[1], b[2], b[3], '#b3a07e');
+function buildFenceCell(x, y, id) {
+  const h = tdo(id).h * T, cx = (x + 0.5) * T, cz = (y + 0.5) * T, m = mat2d(t0n(id));
+  const piece = (px, pz, sx, sz) => {
+    const g = new THREE.BoxGeometry(sx, h, sz), uv = g.attributes.uv, len = Math.max(sx, sz);
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len / T);
+    const mm = new THREE.Mesh(g, m); mm.position.set(px, h / 2, pz); mm.castShadow = true; mm.receiveShadow = true; world.add(mm);
+  };
+  piece(cx, cz, 0.16, 0.16);
+  for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+    const n = wid(x + dx, y + dz); if (!n || (!isFenceId(n) && !solidCell(x + dx, y + dz))) continue;
+    const px = cx + dx * T / 4, pz = cz + dz * T / 4;
+    piece(px, pz, dx ? T / 2 : 0.1, dz ? T / 2 : 0.1);
+    addCollider(px - (dx ? T / 4 : 0.15), pz - (dz ? T / 4 : 0.15), px + (dx ? T / 4 : 0.15), pz + (dz ? T / 4 : 0.15));
   }
+  addCollider(cx - 0.15, cz - 0.15, cx + 0.15, cz + 0.15);
+}
+function woodRoofs() {
+  const seen = new Set(), isW = (x, y) => { const id = wid(x, y); return id && /^T_wood(\d|Plain)$/.test(t0n(id)); };
+  const roofM = [new THREE.MeshLambertMaterial({color: 0x7a3b2a, side: THREE.DoubleSide}), new THREE.MeshLambertMaterial({color: 0x4f6b4a, side: THREE.DoubleSide}), new THREE.MeshLambertMaterial({color: 0x8a8a8a, side: THREE.DoubleSide})];
+  let n = 0;
+  for (let y = 0; y < MAP.h; y++) for (let x = 0; x < MAP.w; x++) {
+    if (!isW(x, y) || seen.has(y * MAP.w + x)) continue;
+    let x0 = x, x1 = x, y0 = y, y1 = y; const st = [[x, y]]; seen.add(y * MAP.w + x);
+    while (st.length) { const [cx, cy] = st.pop(); x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); y0 = Math.min(y0, cy); y1 = Math.max(y1, cy);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy, k = ny * MAP.w + nx; if (isW(nx, ny) && !seen.has(k)) { seen.add(k); st.push([nx, ny]); } } }
+    const Hh = wallH(wid(x, y)), o = 0.45, X0 = x0 * T - o, X1 = (x1 + 1) * T + o, Z0 = y0 * T - o, Z1 = (y1 + 1) * T + o, R = Hh + 2.0;
+    const alongX = (X1 - X0) >= (Z1 - Z0), pos = [];
+    if (alongX) { const Zm = (Z0 + Z1) / 2; pos.push(X0, Hh, Z0, X1, Hh, Z0, X1, R, Zm, X0, Hh, Z0, X1, R, Zm, X0, R, Zm, X0, Hh, Z1, X0, R, Zm, X1, R, Zm, X0, Hh, Z1, X1, R, Zm, X1, Hh, Z1, X0 + o, Hh, Z0 + o, X0 + o, R - 0.2, Zm, X0 + o, Hh, Z1 - o, X1 - o, Hh, Z0 + o, X1 - o, Hh, Z1 - o, X1 - o, R - 0.2, Zm); }
+    else { const Xm = (X0 + X1) / 2; pos.push(X0, Hh, Z0, Xm, R, Z0, Xm, R, Z1, X0, Hh, Z0, Xm, R, Z1, X0, Hh, Z1, X1, Hh, Z0, X1, Hh, Z1, Xm, R, Z1, X1, Hh, Z0, Xm, R, Z1, Xm, R, Z0, X0 + o, Hh, Z0 + o, X1 - o, Hh, Z0 + o, Xm, R - 0.2, Z0 + o, X0 + o, Hh, Z1 - o, Xm, R - 0.2, Z1 - o, X1 - o, Hh, Z1 - o); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2));
+    const m = new THREE.Mesh(g, roofM[n++ % 3]); m.castShadow = true; m.receiveShadow = true; world.add(m);
+    // труба
+    addBox([X0 + (X1 - X0) * 0.7, R - 0.2, (Z0 + Z1) / 2 + 0.6], [0.5, 1.4, 0.5], wmat('brick', 1.5), {collide: false});
+  }
+}
+function roadMarks() {
+  const mark = cmat(0xf2f2e6), road = (x, y) => floorAt(x, y) === 'F_asphalt' && !wid(x, y);
+  for (const zr of [6, 44]) for (let x = 4; x < 126; x++) if (road(x, zr) && road(x, zr + 1) && !road(x, zr - 1) && !road(x, zr + 2)) for (const o of [0.25, 0.75]) addBox([(x + o) * T, 0.035, (zr + 1) * T], [1.2, 0.02, 0.14], mark, {collide: false, shadow: false});
+  for (const xr of [30, 86]) for (let y = 8; y < 88; y++) if (road(xr, y) && road(xr + 1, y) && !road(xr - 1, y) && !road(xr + 2, y)) for (const o of [0.25, 0.75]) addBox([(xr + 1) * T, 0.035, (y + o) * T], [0.14, 0.02, 1.2], mark, {collide: false, shadow: false});
+  for (let i = 0; i < 6; i++) addBox([32.6 * T, 0.035, 6 * T + 0.5 + i], [2.6, 0.02, 0.5], mark, {collide: false, shadow: false});
+}
+function balcony(x, y, z, dz, k) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = dz > 0 ? 0 : Math.PI; world.add(g);
+  const slab = cmat(0x9e9e99), pm = cmat([0xb8b39e, 0x8c9eae, 0xb3947a, 0xa6a6a0][k % 4]), w = 2.5, o = {parent: g};
+  addBox([0, 0, 0.55], [w, 0.12, 1.1], slab, o); addBox([0, 0.5, 1.08], [w, 0.9, 0.05], pm, o);
+  addBox([-w / 2 + 0.025, 0.5, 0.55], [0.05, 0.9, 1.1], pm, o); addBox([w / 2 - 0.025, 0.5, 0.55], [0.05, 0.9, 1.1], pm, o);
+  addBox([0, 0.97, 1.08], [w + 0.04, 0.05, 0.08], slab, o);
+  if (k % 3 === 0) { addBox([0, 1.6, 0.8], [w - 0.2, 0.012, 0.012], cmat(0x333333), o); for (let i = 0; i < 3; i++) addBox([-0.6 + i * 0.55, 1.38, 0.8], [0.35, 0.42, 0.012], cmat([0xd96c6c, 0x6c9ad9, 0xe6e6e6, 0xd9c36c][(k + i) % 4]), o); }
+  if (k % 5 === 1) addBox([0.7, 1.6, 0.2], [0.8, 0.5, 0.45], cmat(0xdedad0), o);
+}
+function antenna(x, y, z) {
+  const pipe = cmat(0x808080);
+  addBox([x, y + 1.2, z], [0.05, 2.4, 0.05], pipe, {collide: false, shadow: false});
+  for (let c = 0; c < 3; c++) addBox([x, y + 1.6 + c * 0.35, z], [0.9 - c * 0.2, 0.03, 0.03], pipe, {collide: false, shadow: false});
 }
 
 // --- деревья: листва из прозрачных плоскостей, как в SA
 const leafMats = leafTex.map(t => new THREE.MeshLambertMaterial({map: t, alphaTest: 0.5, side: THREE.DoubleSide}));
 const birchMat = new THREE.MeshLambertMaterial({map: birchTex});
-function leafCluster(p, size, mat) {
+const barkMat = cmat(0x5a4632);
+function leafCluster(p, size, mat, sy = 0.85) {
   for (let k = 0; k < 4; k++) {
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(size, size * 0.85), mat);
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(size, size * sy), mat);
     q.position.copy(p);
-    if (k < 3) q.rotation.y = k * Math.PI / 3 + Math.random() * 0.3; else q.rotation.x = Math.PI / 2;
+    if (k < 3) q.rotation.y = k * Math.PI / 3 + Math.random() * 0.3; else { q.rotation.x = Math.PI / 2; q.scale.y = 1 / sy; }
     q.castShadow = true; world.add(q);
   }
 }
@@ -434,7 +545,21 @@ function tree(x, z, h) {
   leafCluster(base.clone().add(new THREE.Vector3(0, h * 0.92, 0)), 3.0, lm);
   leafCluster(base.clone().add(new THREE.Vector3(rnd(-0.6, 0.6), h * 0.72, rnd(-0.6, 0.6))), 3.4, lm);
   addCollider(x - 0.22, z - 0.22, x + 0.22, z + 0.22);
-  radarRects.push([x - 1.6, z - 1.6, x + 1.6, z + 1.6, '#3f6b2a']);
+}
+function poplar(x, z) {
+  cyl(0.12, 0.25, 9, [x, 4.5, z], barkMat, world, 7);
+  const lm = leafMats[1];
+  for (let i = 0; i < 4; i++) leafCluster(new THREE.Vector3(x + rnd(-0.3, 0.3), 4 + i * 2.2, z + rnd(-0.3, 0.3)), 2.4 - i * 0.3, lm, 1.4);
+  addCollider(x - 0.25, z - 0.25, x + 0.25, z + 0.25);
+}
+const appleMat = new THREE.MeshLambertMaterial({color: 0xd42a1e, emissive: 0x300000});
+function appleTree(x, z) {
+  cyl(0.1, 0.18, 2.2, [x, 1.1, z], barkMat, world, 7);
+  const lm = leafMats[2];
+  for (let i = 0; i < 4; i++) leafCluster(new THREE.Vector3(x + rnd(-0.7, 0.7), rnd(2.4, 3.4), z + rnd(-0.7, 0.7)), rnd(2.2, 2.8), lm);
+  for (let i = 0; i < 9; i++) { const a = Math.random() * 6.28, r = rnd(0.4, 1.2); sphM(world, 0.07, [x + Math.cos(a) * r, rnd(2.2, 3.4), z + Math.sin(a) * r], appleMat, null, 6); }
+  addCollider(x - 0.2, z - 0.2, x + 0.2, z + 0.2);
+  useBody([x, 1.4, z], [1.2, 2.4, 1.2], 'Сорвать яблоко', () => { inv.apple++; updateHud(); sfx('eat'); say('', 'Сорвал яблоко! Только хозяину не говори.'); });
 }
 function bench(x, z, rot) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; world.add(g);
@@ -443,74 +568,161 @@ function bench(x, z, rot) {
   for (const bx of [-0.95, 0.95]) addBox([bx, 0.22, 0], [0.08, 0.45, 0.5], iron, {parent: g});
   addCollider(x - 1.1, z - 0.3, x + 1.1, z + 0.3);
 }
+// фонари: свет даёт небольшой «пул» источников, которые переезжают к ближайшим фонарям
+const lampSpots = [], lampPool = [];
 function lampPost(x, z) {
   const grey = cmat(0x8c8c85);
   addBox([x, 3, z], [0.16, 6, 0.16], grey, {collide: false}); addBox([x, 6.05, z - 0.5], [0.12, 0.12, 1.1], grey, {collide: false});
-  const hm = new THREE.MeshLambertMaterial({color: 0xfff2b3, emissive: 0xffd27a, emissiveIntensity: 0.1});
-  lampMats.push(hm);
+  const hm = new THREE.MeshLambertMaterial({color: 0xfff2b3, emissive: 0xffd27a, emissiveIntensity: 0.1}); lampMats.push(hm);
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.3), hm); head.position.set(x, 5.9, z - 1); scene.add(head);
   addCollider(x - 0.1, z - 0.1, x + 0.1, z + 0.1);
-  if (QS.lights) { const l = new THREE.PointLight(0xffd9a0, 0, 15, 1); l.position.set(x, 5.6, z - 1); scene.add(l); lamps.push(l); }
+  lampSpots.push(new THREE.Vector3(x, 5.6, z - 1));
 }
-function balcony(x, y, z, w, k) {
-  const slab = cmat(0x9e9e99), pm = cmat([0xb8b39e, 0x8c9eae, 0xb3947a][k % 3]);
-  addBox([x, y, z + 0.55], [w, 0.12, 1.1], slab, {collide: false});
-  addBox([x, y + 0.5, z + 1.08], [w, 0.9, 0.05], pm, {collide: false});
-  addBox([x - w / 2 + 0.025, y + 0.5, z + 0.55], [0.05, 0.9, 1.1], pm, {collide: false});
-  addBox([x + w / 2 - 0.025, y + 0.5, z + 0.55], [0.05, 0.9, 1.1], pm, {collide: false});
-  addBox([x, y + 0.97, z + 1.08], [w + 0.04, 0.05, 0.08], slab, {collide: false});
-  if (k % 2 === 0) {
-    addBox([x, y + 1.6, z + 0.8], [w - 0.2, 0.012, 0.012], cmat(0x333333), {collide: false, shadow: false});
-    for (let i = 0; i < 3; i++) addBox([x - 0.6 + i * 0.55, y + 1.38, z + 0.8], [0.35, 0.42, 0.012], cmat(new THREE.Color().setHSL(Math.random(), 0.5, 0.65)), {collide: false});
+if (QS.lights) for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffd9a0, 0, 16, 1); scene.add(l); lampPool.push(l); lamps.push(l); }
+function updateLampPool() {
+  if (!lampPool.length) return;
+  const p = camera.position, s = lampSpots.slice().sort((a, b) => a.distanceToSquared(p) - b.distanceToSquared(p));
+  lampPool.forEach((l, i) => { if (s[i]) l.position.copy(s[i]); });
+}
+function faceOpen(x, z) {          // куда «смотрит» киоск/прилавок: в сторону дороги или тротуара
+  const cx = Math.floor(x / T), cz = Math.floor(z / T); let best = [0, 1], bs = -1;
+  for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    let s = 0; for (let k = 1; k <= 2; k++) { const f = floorAt(cx + dx * k, cz + dz * k); if (wid(cx + dx * k, cz + dz * k)) { s -= 3; break; } s += f === 'F_walk' || f === 'F_asphalt' ? 2 : 1; }
+    if (s > bs) { bs = s; best = [dx, dz]; }
   }
+  return Math.atan2(best[0], best[1]);
 }
-function buildProps() {
-  for (const p of [[5, 10], [8, 16.5], [14, 9.5], [19.5, 11], [25, 10], [27, 17], [5.5, 19], [36, 5], [39.5, 5.2], [37, 20], [8, 31], [13, 33], [18, 30.5], [23, 33], [27, 30], [16, 12.5], [34, 18.8], [39, 34]])
-    tree(p[0] * T, p[1] * T, rnd(6.5, 9));
-  bench(7.9 * T, 5.5 * T, Math.PI); bench(14.5 * T, 5.5 * T, Math.PI);
-  for (const p of [[7, 8.3], [17, 8.3], [26, 8.3], [32.6, 14], [32.6, 24], [38, 8.3]]) lampPost(p[0] * T, p[1] * T);
+function grp(x, z, rot) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; world.add(g); return g; }
+function signQuad(g, text, bg, fg, w, h, pos, font) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({map: textTex(text, bg, fg, 256, 64, font)})); m.position.set(...pos); g.add(m); return m; }
+function kiosk(x, z, text, color, label, fn) {
+  const r = faceOpen(x, z), g = grp(x, z, r), o = {parent: g};
+  addBox([0, 1.2, 0], [2.4, 2.4, 1.8], cmat(color), o);
+  addBox([0, 1.45, 0.91], [2.0, 1.0, 0.02], new THREE.MeshPhongMaterial({color: 0x9ec7d6, shininess: 90}), o);
+  addBox([0, 0.95, 1.05], [2.2, 0.06, 0.35], cmat(0xbdbdb5), o);
+  addBox([0, 2.5, 0.15], [2.7, 0.15, 2.3], cmat(0x444444), o);
+  signQuad(g, text, '#f2f2ee', '#b81c1c', 2.3, 0.5, [0, 2.2, 0.92], 'bold 38px Arial');
+  addCollider(x - 1.3, z - 1.3, x + 1.3, z + 1.3);
+  useBody([x + Math.sin(r) * 1.0, 1.2, z + Math.cos(r) * 1.0], [2.0, 2.0, 2.0], label, fn);
+}
+const AWN = [0, 1, 2].map(k => canvasTex(64, 16, g => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f2f2f2' : ['#d93a2a', '#2a6ad9', '#2aa64a'][k]; g.fillRect(i * 8, 0, 8, 16); } }));
+function stall(x, z, k) {
+  const r = faceOpen(x, z), g = grp(x, z, r), o = {parent: g}, wood = cmat(0x8a6a42);
+  addBox([0, 0.45, 0], [2.4, 0.9, 1.1], wood, o);
+  const goods = [0xd42a1e, 0x3f8a2a, 0xe8c020, 0xe07a2a, 0x8a5a2a];
+  for (let i = 0; i < 14; i++) addBox([rnd(-1, 1), 0.98, rnd(-0.4, 0.4)], [0.18, 0.14, 0.18], cmat(goods[(i + k) % 5]), o);
+  for (const [px, pz] of [[-1.15, -0.5], [1.15, -0.5], [-1.15, 0.5], [1.15, 0.5]]) addBox([px, 1.15, pz], [0.06, 2.3, 0.06], cmat(0x666666), o);
+  const aw = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.06, 1.6), new THREE.MeshLambertMaterial({map: AWN[k % 3]})); aw.position.set(0, 2.32, 0.1); aw.rotation.x = 0.12; g.add(aw);
+  addCollider(x - 1.25, z - 1.25, x + 1.25, z + 1.25);
+  useBody([x, 1.0, z], [2.6, 2.0, 2.6], 'Прилавок — купить', () => openShop(SHOPS.market));
+}
+function busStop(x, z, label) {
+  const r = faceOpen(x, z), g = grp(x, z, r), o = {parent: g};
+  const glass = new THREE.MeshPhongMaterial({color: 0x9ec7d6, transparent: true, opacity: 0.45, shininess: 90});
+  addBox([0, 1.2, -0.6], [3, 2.2, 0.05], glass, o); addBox([-1.5, 1.2, -0.1], [0.05, 2.2, 1.0], glass, o);
+  addBox([0, 2.35, -0.1], [3.3, 0.1, 1.4], cmat(0x2a5a8a), o); addBox([0, 0.45, -0.35], [2.6, 0.08, 0.4], cmat(0x7a5433), o);
+  addBox([1.7, 1.3, 0.4], [0.06, 2.6, 0.06], cmat(0x666666), o);
+  signQuad(g, 'А', '#e8c020', '#222', 0.5, 0.5, [1.7, 2.6, 0.44], 'bold 52px Arial');
+  addCollider(x - 1.6, z - 0.8, x + 1.6, z + 0.2);
+  useBody([x, 1.2, z], [3, 2.2, 1.2], label, () => say('', 'Автобус №5 на ремонте. Расписание: «когда-нибудь».'));
+}
+function well(x, z) {
+  const st = cmat(0x8a8a82);
+  cyl(0.7, 0.7, 0.8, [x, 0.4, z], st, world, 14); cyl(0.55, 0.55, 0.82, [x, 0.41, z], cmat(0x101820), world, 14);
+  for (const s of [-0.6, 0.6]) addBox([x + s, 1.1, z], [0.08, 1.4, 0.08], cmat(0x6a4a2a), {collide: false});
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.7, 4), cmat(0x7a3b2a)); roof.position.set(x, 2.1, z); roof.rotation.y = Math.PI / 4; roof.castShadow = true; world.add(roof);
+  addCollider(x - 0.7, z - 0.7, x + 0.7, z + 0.7);
+  useBody([x, 1.0, z], [1.6, 2.0, 1.6], 'Колодец — попить воды', () => { say('', 'Попил холодной колодезной воды. +5 здоровья'); player.hp = Math.min(100, player.hp + 5); updateHud(); });
+}
+function goal(x, z, face) {
+  const g = grp(x, z, face), o = {parent: g}, wht = cmat(0xf2f2f2);
+  addBox([-1.6, 1, 0], [0.1, 2, 0.1], wht, o); addBox([1.6, 1, 0], [0.1, 2, 0.1], wht, o); addBox([0, 2, 0], [3.3, 0.1, 0.1], wht, o);
+  const net = new THREE.MeshLambertMaterial({map: canvasTex(32, 32, c => { c.strokeStyle = '#ddd'; for (let i = 0; i < 32; i += 4) { c.strokeRect(i, 0, 0.5, 32); c.strokeRect(0, i, 32, 0.5); } }), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide});
+  addBox([0, 1, -0.8], [3.2, 2, 0.02], net, o);
+  addCollider(x - 1.7, z - 0.9, x + 1.7, z + 0.9);
+}
+function chimney(x, z, h) {
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.4, h, 14), wmat('brick', 2)); c.position.set(x, h / 2, z); c.castShadow = true; world.add(c);
+  for (let i = 0; i < 2; i++) cyl(0.93 + i * 0.02, 0.95, 1.2, [x, h - 0.8 - i * 3, z], cmat(i ? 0xf2f2f2 : 0xc0291e), world, 14);
+  addCollider(x - 1.3, z - 1.3, x + 1.3, z + 1.3);
+}
+function bin(x, z) { addBox([x, 0.7, z], [1.6, 1.4, 1.1], cmat(0x406e3a)); }
+function swing(x, z) {
   const red = cmat(0xb3382a);
-  for (const dx of [-1.2, 1.2]) addBox([17 * T + dx, 1.3, 17.5 * T], [0.12, 2.6, 0.12], red);
-  addBox([17 * T, 2.6, 17.5 * T], [2.6, 0.12, 0.12], red, {collide: false});
-  addBox([17 * T, 0.6, 17.5 * T], [0.9, 0.06, 0.4], cmat(0xd9b333), {collide: false});
-  const wood = cmat(0x9a6b38), sx = 21.5 * T, sz = 18 * T;
-  for (const e of [[0, -1.5, 4, 0.2], [0, 1.5, 4, 0.2], [-2, 0, 0.2, 3], [2, 0, 0.2, 3]]) addBox([sx + e[0], 0.2, sz + e[1]], [e[2], 0.4, e[3]], wood, {collide: false});
-  addBox([sx, 0.12, sz], [3.8, 0.1, 2.8], cmat(0xe0c78c), {collide: false, shadow: false});
-  for (const p of [[27.3, 22.4], [28.5, 22.6]]) addBox([p[0] * T, 0.7, p[1] * T], [1.6, 1.4, 1.1], cmat(0x406e3a));
-  // балконы, водостоки, антенны
-  const by = 15; let k = 0;
-  for (let tx_ = 4; tx_ < 30; tx_++) {
-    if (tx_ === 10 || tx_ === 22) continue;
-    for (let fl = 1; fl < 5; fl++) if ((tx_ * 7 + fl * 3) % 5 < 2) balcony((tx_ + 0.5) * T, fl * 3 + 0.02, by, 2.5, k++);
+  for (const dx of [-1.2, 1.2]) addBox([x + dx, 1.3, z], [0.12, 2.6, 0.12], red);
+  addBox([x, 2.6, z], [2.6, 0.12, 0.12], red, {collide: false});
+  addBox([x, 0.6, z], [0.9, 0.06, 0.4], cmat(0xd9b333), {collide: false});
+  for (const dx of [-0.4, 0.4]) addBox([x + dx, 1.6, z], [0.02, 2, 0.02], cmat(0x555555), {collide: false, shadow: false});
+}
+function sandbox(x, z) {
+  const wood = cmat(0x9a6b38);
+  for (const e of [[0, -1.5, 4, 0.2], [0, 1.5, 4, 0.2], [-2, 0, 0.2, 3], [2, 0, 0.2, 3]]) addBox([x + e[0], 0.2, z + e[1]], [e[2], 0.4, e[3]], wood, {collide: false});
+  addBox([x, 0.12, z], [3.8, 0.1, 2.8], cmat(0xe0c78c), {collide: false, shadow: false});
+}
+function beater(x, z) {
+  const p = cmat(0x5a6a7a);
+  for (const dx of [-1.3, 1.3]) addBox([x + dx, 1.0, z], [0.1, 2, 0.1], p);
+  addBox([x, 1.9, z], [2.7, 0.08, 0.08], p, {collide: false});
+  addQuad([x, 1.25, z + 0.06], 2.0, 1.3, [0, 0, 1], qmat('carpet'));
+  useBody([x, 1.2, z], [2.8, 2, 0.6], 'Выбивалка для ковров', () => say('', 'На выбивалке висит чей-то ковёр. Такой же, как у тебя дома.'));
+}
+function smallHouse(x, z, w, d, h, color, text, label, fn) {
+  const r = faceOpen(x, z), g = grp(x, z, r), o = {parent: g};
+  addBox([0, h / 2, 0], [w, h, d], cmat(color), o);
+  addBox([0, h + 0.1, 0], [w + 0.4, 0.2, d + 0.4], cmat(0x444444), o);
+  addBox([0, 1.1, d / 2 + 0.02], [1.0, 2.2, 0.05], cmat(0x5a3a22), o);
+  for (const s of [-1, 1]) addBox([s * w * 0.3, 1.5, d / 2 + 0.02], [1.0, 0.9, 0.04], new THREE.MeshPhongMaterial({color: 0x9ec7d6, shininess: 90}), o);
+  signQuad(g, text, '#1d4c8c', '#ffffff', Math.min(w - 0.4, 4), 0.7, [0, h - 0.5, d / 2 + 0.04], 'bold 40px Arial');
+  const hw = Math.abs(Math.sin(r)) > 0.5 ? d / 2 : w / 2, hd = Math.abs(Math.sin(r)) > 0.5 ? w / 2 : d / 2;
+  addCollider(x - hw, z - hd, x + hw, z + hd);
+  if (label) useBody([x + Math.sin(r) * (d / 2), 1.2, z + Math.cos(r) * (d / 2)], [1.4, 2.4, 1.4], label, fn);
+}
+function trainAt(x, z) {
+  const winTex = canvasTex(128, 32, c => { c.fillStyle = '#3a6a8a'; c.fillRect(0, 0, 128, 32); c.fillStyle = '#e8e0c8'; c.fillRect(0, 22, 128, 3); c.fillStyle = '#cfe0ea'; for (let i = 6; i < 128; i += 16) c.fillRect(i, 6, 10, 12); });
+  const locoTex = canvasTex(128, 32, c => { c.fillStyle = '#2f5a3a'; c.fillRect(0, 0, 128, 32); c.fillStyle = '#c02020'; c.fillRect(0, 24, 128, 3); c.fillStyle = '#9fc4dc'; c.fillRect(8, 6, 18, 12); c.fillRect(100, 6, 18, 12); });
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(11.5, 3.6, 3), new THREE.MeshLambertMaterial({map: i ? winTex : locoTex}));
+    m.position.set(x - 4 + i * 12, 2.4, z); m.castShadow = true; world.add(m);
+    for (const dx of [-4, 4]) for (const dz of [-1.2, 1.2]) { const w = cyl(0.45, 0.45, 0.2, [x - 4 + i * 12 + dx, 0.45, z + dz], cmat(0x222222)); w.rotation.x = Math.PI / 2; }
   }
-  const pipe = cmat(0x808080);
-  for (const px of [4.05, 13, 19, 25, 29.95]) addBox([px * T, 7.5, by + 0.12], [0.16, 15, 0.16], pipe, {collide: false});
-  addBox([16.5 * T + 1.5, 15.45, by - 0.1], [78, 0.5, 0.2], cmat(0x80807a), {collide: false});
-  for (const px of [10.5, 22.5]) addBox([px * T, 16.4, 3.5 * T], [3, 2.4, 3], wmat('panel0'), {collide: false});
-  for (const px of [6, 9, 14, 17, 21, 26, 28]) {
-    addBox([px * T, 16.6, 3 * T], [0.05, 2.4, 0.05], pipe, {collide: false, shadow: false});
-    for (let c = 0; c < 3; c++) addBox([px * T, 17 + c * 0.35, 3 * T], [0.9 - c * 0.2, 0.03, 0.03], pipe, {collide: false, shadow: false});
+  addCollider(x - 10, z - 1.6, x + 30, z + 1.6);
+}
+function buildPropsFromMap() {
+  for (const e of MAP.ents) {
+    const x = e.x * T, z = e.y * T, img = e.img || '';
+    if (img === 'lamp') lampPost(x, z);
+    else if (img.startsWith('birch')) tree(x, z, rnd(6.5, 9));
+    else if (img === 'poplar') poplar(x, z);
+    else if (img === 'apple') appleTree(x, z);
+    else if (img === 'container') bin(x, z);
+    else if (img === 'bench') bench(x, z, Math.PI);
+    else if (img === 'swing') swing(x, z);
+    else if (img === 'sandbox') sandbox(x, z);
+    else if (img === 'beater') beater(x, z);
+    else if (img === 'well') well(x, z);
+    else if (img === 'goal') goal(x, z, e.y < 70 ? 0 : Math.PI);
+    else if (img === 'chimney') chimney(x, z, e.h * T);
+    else if (img.startsWith('stall')) stall(x, z, +img.slice(5));
+    else if (img === 'shawKiosk') kiosk(x, z, 'ШАУРМА', 0x2a7a4a, e.label || 'Шаурмичная', () => openShop(SHOPS.shaw));
+    else if (img === 'kiosk') kiosk(x, z, 'ГАЗЕТЫ', 0x2a5a9a, 'Киоск «Газеты» — 5 ₽', buyPaper);
+    else if (img === 'busStop') busStop(x, z, e.label || 'Остановка');
+    else if (img === 'militia') smallHouse(x, z, 6, 4.5, 3.4, 0xdfe6ee, 'МИЛИЦИЯ', null);
+    else if (img === 'depot') smallHouse(x, z, 8, 5, 4, 0x9a9a92, 'АВТОПАРК', null);
+    else if (img === 'kassa') smallHouse(x, z, 2.4, 2.2, 2.8, 0xc8a070, 'КАССА', 'Касса — билеты', () => say('Кассирша', 'Поезд на ремонте. Приходите позже.'));
+    else if (img === 'taxiStand') { addBox([x, 1.4, z], [0.08, 2.8, 0.08], cmat(0x666666)); const g = grp(x, z, faceOpen(x, z)); signQuad(g, 'ТАКСИ', '#e8c020', '#111', 1.2, 0.45, [0, 2.7, 0.06], 'bold 44px Arial'); }
+    else if (img === 'train') trainAt(x, z);
   }
-  for (let bx = 5; bx < 30; bx += 2) if (Math.abs(bx - 10.5) > 1.5 && Math.abs(bx - 22.5) > 1.5) leafCluster(new THREE.Vector3((bx + 0.3) * T, 0.55, by + 1.4), 1.5, leafMats[bx % 3]);
-  // бордюры, разметка, зебра
-  const curb = cmat(0xb3b3ad), mark = cmat(0xf2f2e6);
-  addBox([23 * T, 0.08, 6 * T], [38 * T, 0.16, 0.25], curb, {collide: false, shadow: false});
-  addBox([17 * T, 0.08, 8 * T], [26 * T, 0.16, 0.25], curb, {collide: false, shadow: false});
-  for (let mx = 4.5 * T; mx < 41.5 * T; mx += 4) addBox([mx, 0.035, 7 * T], [1.6, 0.02, 0.14], mark, {collide: false, shadow: false});
-  for (let i = 0; i < 6; i++) addBox([32.6 * T, 0.035, 6 * T + 0.5 + i], [2.6, 0.02, 0.5], mark, {collide: false, shadow: false});
-  // таксофон
+  bench(7.9 * T, 5.5 * T, Math.PI);
+  // таксофон и бочка «Квас» в нашем дворе
   const bx = 32.8 * T, bz = 9.2 * T;
   addBox([bx, 1.15, bz], [1, 2.3, 1], cmat(0xbf1f1a));
-  const gm = new THREE.MeshLambertMaterial({color: 0x99bfcc, transparent: true, opacity: 0.45});
-  addBox([bx - 0.51, 1.3, bz], [0.02, 1.4, 0.8], gm, {collide: false, shadow: false});
+  addBox([bx - 0.51, 1.3, bz], [0.02, 1.4, 0.8], new THREE.MeshLambertMaterial({color: 0x99bfcc, transparent: true, opacity: 0.45}), {collide: false, shadow: false});
   addBox([bx, 2.35, bz], [1.1, 0.12, 1.1], cmat(0xe6e6e0), {collide: false});
   useBody([bx - 0.6, 1.2, bz], [0.1, 2, 0.9], 'Позвонить по таксофону (2 ₽)', phoneCall);
-  // бочка «Квас»
-  const kv = [31.2 * T, 0, 12.5 * T], yel = cmat(0xf2bf1a);
-  const bar = new THREE.Mesh(new THREE.CapsuleGeometry(0.7, 1.2, 6, 14), yel); bar.rotation.z = Math.PI / 2; bar.position.set(kv[0], 1.1, kv[2]); bar.castShadow = true; world.add(bar);
-  for (const wx of [-0.5, 0.5]) { const w = cyl(0.35, 0.35, 0.15, [kv[0] + wx, 0.35, kv[2] + 0.72], cmat(0x151515)); w.rotation.x = Math.PI / 2; }
-  addCollider(kv[0] - 1.3, kv[2] - 0.75, kv[0] + 1.3, kv[2] + 0.75);
-  useBody([kv[0], 1.1, kv[2] - 0.75], [2, 1.2, 0.2], 'Купить квас (5 ₽)', () => {
+  const kx = 32.9 * T, kz = 18.2 * T, yel = cmat(0xf2bf1a);
+  const bar = new THREE.Mesh(new THREE.CapsuleGeometry(0.7, 1.2, 6, 14), yel); bar.position.set(kx, 1.1, kz); bar.castShadow = true; world.add(bar);
+  for (const wz of [-0.5, 0.5]) { const w = cyl(0.35, 0.35, 0.15, [kx + 0.72, 0.35, kz + wz], cmat(0x151515)); w.rotation.z = Math.PI / 2; }
+  addCollider(kx - 0.75, kz - 1.3, kx + 0.75, kz + 1.3);
+  useBody([kx - 0.75, 1.1, kz], [0.2, 1.2, 2], 'Купить квас (5 ₽)', () => {
     if (money < 5) return say('Тётя Валя', 'Квас 5 рублей, а у тебя нету.');
     money -= 5; sfx('coin'); player.hp = Math.min(100, player.hp + 8); updateHud(); say('Тётя Валя', 'Держи кружечку! Холодненький.');
   });
@@ -519,6 +731,31 @@ function phoneCall() {
   if (money < 2) return say('', 'Нужно 2 ₽ на звонок.');
   money -= 2; updateHud(); sfx('coin');
   say('Таксофон', ['Гудки... Никто не берёт.', 'Мама: «Купи хлеба и иди домой!»', 'Друг: «Выходи во двор, мяч гонять!»', '«Алло, это прачечная?»'][Math.random() * 4 | 0]);
+}
+const HEADLINES = ['«ЗАВОД ДОСРОЧНО ВЫПОЛНИЛ ПЛАН!» — пишет «Заводская правда».', '«У ГАРАЖЕЙ ОПЯТЬ ШУМЯТ» — жители просят милицию разобраться.', '«В ПРОДУКТЫ ЗАВЕЗЛИ ПЛОМБИР» — очередь с утра.', '«ГОПНИКИ ПОДРАЛИСЬ С ГОПНИКАМИ» — пострадал только забор.', '«КОТ БАРСИК ПОЙМАЛ ГОЛУБЯ» — двор в восторге.'];
+function buyPaper() { if (money < 5) return say('Киоскёрша', 'Газета — 5 рублей.'); money -= 5; updateHud(); sfx('coin'); showMsg('ГАЗЕТА\n' + HEADLINES[Math.random() * HEADLINES.length | 0], 5); }
+
+function buildShop() {
+  const br = wmat('brick'), x0 = 34 * T, z0 = 10 * T, z1 = 17 * T, x1 = 41 * T, h = 3.2, th = 0.3;
+  addBox([(x0 + x1) / 2, h / 2, z0 + th / 2], [x1 - x0, h, th], br);
+  addBox([(x0 + x1) / 2, h / 2, z1 - th / 2], [x1 - x0, h, th], br);
+  addBox([x1 - th / 2, h / 2, (z0 + z1) / 2], [th, h, z1 - z0], br);
+  addBox([x0 + th / 2, h / 2, (z0 + 12 * T) / 2], [th, h, 12 * T - z0], br);
+  addBox([x0 + th / 2, h / 2, (13 * T + z1) / 2], [th, h, z1 - 13 * T], br);
+  addBox([x0 + th / 2, (2.5 + h) / 2, 12.5 * T], [th, h - 2.5, T], br, {collide: false});
+  addBox([(x0 + x1) / 2, h + 1.6, (z0 + z1) / 2], [x1 - x0, 3.2, z1 - z0], br, {collide: false});
+  addQuad([x0 - 0.03, h + 1.5, 12.5 * T], 9, 3, [-1, 0, 0], qmat('sign'));
+  for (const zt of [11, 13]) addQuad([x0 - 0.03, 1.6, (zt + 0.5) * T], 3, 3.2, [-1, 0, 0], qmat('shopWin'));
+  addBox([x0 - 0.7, 2.75, 12.5 * T], [1.4, 0.1, 3.6], cmat(0x8b2a20), {collide: false});
+  addBox([(x0 + x1) / 2, 0.04, (z0 + z1) / 2], [x1 - x0 - 0.6, 0.06, z1 - z0 - 0.6], wmat('f_shop'), {collide: false, shadow: false});
+  addBox([(x0 + x1) / 2, h - 0.05, (z0 + z1) / 2], [x1 - x0 - 0.6, 0.08, z1 - z0 - 0.6], wmat('f_shopCeil'), {collide: false, shadow: false});
+  addBox([x1 - th - 0.05, h / 2, (z0 + z1) / 2], [0.1, h, z1 - z0 - 0.6], wmat('shelf0'), {collide: false});
+  addBox([(x0 + x1) / 2, h / 2, z0 + th + 0.05], [x1 - x0 - 0.6, h, 0.1], wmat('shelf1'), {collide: false});
+  addBox([(x0 + x1) / 2, h / 2, z1 - th - 0.05], [x1 - x0 - 0.6, h, 0.1], wmat('shopPoster'), {collide: false});
+  addBox([x1 - 3.2, 0.55, (z0 + z1) / 2], [0.9, 1.1, 12], cmat(0x8c5c33));
+  addBox([x1 - 3.2, 1.12, (z0 + z1) / 2], [0.95, 0.06, 12], cmat(0xb4d8e6), {collide: false});
+  useBody([x1 - 3.7, 1.2, (z0 + z1) / 2], [0.2, 1.7, 11], 'Купить у продавщицы Зины', () => openShop(SHOPS.zina));
+  if (QS.lights) { const l = new THREE.PointLight(0xfff3d6, 10, 16, 1); l.position.set((x0 + x1) / 2, 2.8, (z0 + z1) / 2); scene.add(l); }
 }
 
 // ============================================================ квартира №47 (стоит далеко, вход через подъезд)
@@ -597,7 +834,7 @@ function mergeStatic() {
 const NPCS = [];
 function lam(c, map) { return new THREE.MeshLambertMaterial(map ? {map} : {color: c}); }
 function capM(parent, r, h, pos, mat, scl, rot) {
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0, h - 2 * r), 4, 10), mat);
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0, h - 2 * r), 3, 8), mat);
   m.position.set(...pos); if (scl) m.scale.set(...scl); if (rot) m.rotation.set(...rot); m.castShadow = true; parent.add(m); return m;
 }
 function sphM(parent, r, pos, mat, scl, seg = 10) {
@@ -610,8 +847,7 @@ function buildPerson(L) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const parts = {body};
   const top = L.top ?? 0x334066, bottom = L.bottom ?? 0x333340, skin = L.skin ?? 0xdeab8a, shoes = L.shoes ?? 0x1a1a1a;
-  const stripes = !!L.stripes;
-  const bc = new THREE.Color(bottom);
+  const stripes = !!L.stripes, bc = new THREE.Color(bottom);
   const mt = lam(0, fabric(top, stripes ? 'stripes' : '')), mb = lam(0, fabric(bottom, stripes ? 'stripes' : (bc.b > bc.r + 0.1 ? 'jeans' : '')));
   const ms = lam(skin), msh = new THREE.MeshPhongMaterial({color: shoes, shininess: 40});
   for (const s of [-1, 1]) {
@@ -626,7 +862,12 @@ function buildPerson(L) {
   capM(body, 0.175, 0.62, [0, 1.25, 0], mt, [1.18, 1, 0.72]);
   if (stripes) boxM(body, [0.012, 0.5, 0.012], [0, 1.28, -0.128], lam(0xbbbbbb));
   if (L.apron) boxM(body, [0.32, 0.62, 0.02], [0, 1.08, -0.135], lam(L.apron));
-  if (L.skirt) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.27, 0.55, 12), lam(0, fabric(L.skirt))); sk.position.set(0, 0.74, 0); sk.castShadow = true; body.add(sk); }
+  if (L.skirt) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, L.coat ? 0.24 : 0.27, L.coat ? 0.75 : 0.55, 12), lam(0, fabric(L.skirt))); sk.position.set(0, L.coat ? 0.78 : 0.74, 0); sk.castShadow = true; body.add(sk); }
+  if (L.cop) {   // ремень, кобура, погоны
+    boxM(body, [0.42, 0.06, 0.3], [0, 1.0, 0], lam(0x3a2a1a));
+    boxM(body, [0.06, 0.14, 0.1], [0.22, 0.95, 0.05], lam(0x2a1a10));
+    for (const s of [-1, 1]) boxM(body, [0.1, 0.02, 0.06], [s * 0.19, 1.5, 0], lam(0xc8a83a));
+  }
   for (const s of [-1, 1]) {
     const n = s < 0 ? 'L' : 'R';
     const arm = piv(body, parts, 'arm' + n, [s * 0.245, 1.47, 0]);
@@ -636,6 +877,10 @@ function buildPerson(L) {
     capM(el, 0.05, 0.3, [0, -0.13, 0], mt);
     sphM(el, 0.052, [0, -0.3, -0.01], ms, [0.8, 1.1, 1]);
   }
+  if (L.cane) { const c = cyl(0.015, 0.015, 0.95, [0, -0.55, -0.05], lam(0x5a3a1a), parts.elbowR, 6); c.castShadow = false; }
+  if (L.case) boxM(parts.elbowR, [0.08, 0.3, 0.4], [0, -0.42, 0], lam(0x3a2414));
+  if (L.cop) { const gun = boxM(parts.elbowR, [0.04, 0.09, 0.2], [0, -0.34, -0.08], lam(0x111111)); gun.visible = false; parts.gun = gun;
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({color: 0xffe080})); fl.position.set(0, -0.34, -0.22); fl.visible = false; parts.elbowR.add(fl); parts.flash = fl; }
   cyl(0.05, 0.06, 0.14, [0, 1.6, 0], ms, body, 8);
   const head = piv(body, parts, 'head', [0, 1.73, 0]);
   sphM(head, 0.115, [0, 0, 0], ms, [0.9, 1.05, 1], 14);
@@ -654,89 +899,257 @@ function buildPerson(L) {
   if (L.scarf) {
     const sm = lam(0, fabric(L.scarf));
     sphM(head, 0.132, [0, 0.02, 0.03], sm, [1, 1.08, 1], 14); sphM(head, 0.04, [0, -0.13, -0.05], sm);
+  } else if (L.cop) {             // фуражка с красным околышем
+    sphM(head, 0.121, [0, 0.035, 0.022], hm, [0.95, 0.9, 1], 12);
+    cyl(0.125, 0.125, 0.05, [0, 0.1, 0], lam(0xb8241c), head, 14);
+    cyl(0.16, 0.13, 0.06, [0, 0.15, 0.01], lam(0x3e4c62), head, 14);
+    boxM(head, [0.17, 0.014, 0.1], [0, 0.085, -0.14], lam(0x111111));
+    sphM(head, 0.018, [0, 0.11, -0.125], lam(0xd9b83a), null, 6);
   } else if (L.cap) {
     const cm = lam(L.cap);
     sphM(head, 0.121, [0, 0.035, 0.022], hm, [0.95, 0.9, 1], 12);
     cyl(0.11, 0.122, 0.08, [0, 0.095, 0], cm, head, 12);
     boxM(head, [0.17, 0.014, 0.11], [0, 0.065, -0.14], cm);
-  } else {
+  } else if (L.beanie) {
+    sphM(head, 0.127, [0, 0.05, 0.01], lam(0, fabric(L.beanie, 'stripes')), [0.98, 0.95, 1], 12);
+    sphM(head, 0.035, [0, 0.17, 0.01], lam(0xf2f2f2), null, 6);
+    if (L.longHair) sphM(head, 0.12, [0, -0.06, 0.05], hm, [1, 1.3, 0.8]);
+  } else if (!L.bald) {
     sphM(head, 0.121, [0, 0.035, 0.022], hm, [0.95, 0.92, 1], 12);
     if (L.longHair) sphM(head, 0.12, [0, -0.06, 0.05], hm, [1, 1.3, 0.8]);
+    if (L.hood) sphM(head, 0.15, [0, -0.02, 0.07], mt, [1, 1, 0.9], 10);
   }
+  if (L.phones) { for (const s of [-1, 1]) sphM(head, 0.045, [s * 0.115, 0, 0.005], lam(L.phones), [0.6, 1, 1], 8); const band = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.012, 4, 12, Math.PI), lam(L.phones)); band.position.set(0, 0, 0.005); head.add(band); }
   if (L.sit) {
     parts.legL.rotation.x = parts.legR.rotation.x = 1.45;
     parts.kneeL.rotation.x = parts.kneeR.rotation.x = -1.45;
     body.position.y = -0.46;
   }
+  // какая часть тела — для травм
+  for (const [k, v] of Object.entries({legL: 'legL', kneeL: 'legL', legR: 'legR', kneeR: 'legR', armL: 'armL', elbowL: 'armL', armR: 'armR', elbowR: 'armR', head: 'head'})) parts[k].userData.part = v;
   root.traverse(o => { if (o.isMesh) o.userData.npcRoot = root; });
   return {root, parts};
 }
+
+// --- синяки, кровь
+let BLOOD = localStorage.getItem('dvor3d_blood') === '1';
+const bruiseMats = [0x8a3a6a, 0x6a3a7a, 0x4a2f6a, 0x5a6a3a].map(c => new THREE.MeshLambertMaterial({color: c}));
+const bloodMat = new THREE.MeshLambertMaterial({color: 0x8a0a0a}), bloodDark = new THREE.MeshLambertMaterial({color: 0x5a0606});
+const bruiseGeo = new THREE.SphereGeometry(1, 8, 5), dropGeo = new THREE.BoxGeometry(0.04, 0.04, 0.04), splatGeo = new THREE.CircleGeometry(1, 10); splatGeo.rotateX(-Math.PI / 2);
+const drops = [], splats = [];
+function bloodBurst(p, dir, n = 8) {
+  if (!BLOOD) return;
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(dropGeo, bloodMat); m.position.copy(p); scene.add(m);
+    drops.push({m, v: new THREE.Vector3(dir.x * rnd(0.5, 2) + rnd(-1, 1), rnd(0.5, 2.5), dir.z * rnd(0.5, 2) + rnd(-1, 1))});
+  }
+}
+function bloodSplat(x, z, r) {
+  if (!BLOOD) return;
+  const m = new THREE.Mesh(splatGeo, Math.random() < 0.5 ? bloodMat : bloodDark); m.position.set(x, 0.035 + Math.random() * 0.005, z); m.scale.setScalar(r); scene.add(m);
+  splats.push(m); if (splats.length > 70) scene.remove(splats.shift());
+}
+function updateDrops(dt) {
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i]; d.v.y -= 9.8 * dt; d.m.position.addScaledVector(d.v, dt);
+    if (d.m.position.y < 0.04) { if (Math.random() < 0.5) bloodSplat(d.m.position.x, d.m.position.z, rnd(0.04, 0.12)); scene.remove(d.m); drops.splice(i, 1); }
+  }
+}
+
+// --- рэгдолл: 13 точек, связи-«кости», гравитация, пол и стены
+const RD = ['hipL', 'hipR', 'shL', 'shR', 'head', 'kneeL', 'footL', 'kneeR', 'footR', 'elbL', 'handL', 'elbR', 'handR'];
+const RD_LINKS = [['hipL', 'hipR'], ['shL', 'shR'], ['hipL', 'shL'], ['hipR', 'shR'], ['hipL', 'shR'], ['hipR', 'shL'], ['head', 'shL'], ['head', 'shR'], ['head', 'hipL'], ['head', 'hipR'],
+  ['hipL', 'kneeL'], ['kneeL', 'footL'], ['hipR', 'kneeR'], ['kneeR', 'footR'], ['shL', 'elbL'], ['elbL', 'handL'], ['shR', 'elbR'], ['elbR', 'handR']];
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
+class Ragdoll {
+  constructor(npc, impulse, at) {
+    const P = npc.parts; this.npc = npc; this.p = {}; this.o = {}; this.sleep = 0;
+    npc.obj.updateMatrixWorld(true);
+    const wp = (o, x = 0, y = 0, z = 0) => o.localToWorld(new THREE.Vector3(x, y, z));
+    Object.assign(this.p, {hipL: wp(P.legL), hipR: wp(P.legR), shL: wp(P.armL), shR: wp(P.armR), head: wp(P.head), kneeL: wp(P.kneeL), footL: wp(P.kneeL, 0, -0.44), kneeR: wp(P.kneeR), footR: wp(P.kneeR, 0, -0.44),
+      elbL: wp(P.elbowL), handL: wp(P.elbowL, 0, -0.3), elbR: wp(P.elbowR), handR: wp(P.elbowR, 0, -0.3)});
+    this.links = RD_LINKS.map(([a, b]) => [a, b, this.p[a].distanceTo(this.p[b])]);
+    const dt = 1 / 60;
+    for (const k of RD) {
+      const v = impulse.clone().multiplyScalar(0.7 + Math.random() * 0.5);
+      if (at && this.p[k].distanceTo(at) < 0.45) v.multiplyScalar(1.7);
+      this.o[k] = this.p[k].clone().addScaledVector(v, -dt);
+    }
+  }
+  step(dt) {
+    if (this.sleep > 1.2) return false;
+    let move = 0;
+    for (const k of RD) {
+      const p = this.p[k], o = this.o[k];
+      const vx = (p.x - o.x) * 0.985, vy = (p.y - o.y) * 0.985, vz = (p.z - o.z) * 0.985;
+      o.copy(p); p.x += vx; p.y += vy - 9.8 * dt * dt; p.z += vz;
+      move += Math.abs(vx) + Math.abs(vy) + Math.abs(vz);
+    }
+    for (let it = 0; it < 6; it++) {
+      for (const [a, b, r] of this.links) {
+        const A = this.p[a], Bp = this.p[b]; _v.subVectors(Bp, A); const d = _v.length() || 1e-6, f = (d - r) / d * 0.5;
+        A.addScaledVector(_v, f); Bp.addScaledVector(_v, -f);
+      }
+      for (const k of RD) {
+        const p = this.p[k], rr = k === 'head' ? 0.11 : 0.07;
+        if (p.y < rr) { p.y = rr; const o = this.o[k]; o.x = p.x - (p.x - o.x) * 0.6; o.z = p.z - (p.z - o.z) * 0.6; }
+        const q = {x: p.x, z: p.z}; if (pushOut(q, 0.1)) { p.x = q.x; p.z = q.z; }
+      }
+    }
+    this.sleep = move < 0.004 ? this.sleep + dt : 0;
+    return true;
+  }
+  apply() {
+    const n = this.npc, P = n.parts, L = {};
+    n.obj.updateMatrixWorld(true);
+    for (const k of RD) L[k] = n.obj.worldToLocal(this.p[k].clone());
+    const hip = L.hipL.clone().add(L.hipR).multiplyScalar(0.5), sh = L.shL.clone().add(L.shR).multiplyScalar(0.5);
+    const up = sh.clone().sub(hip).normalize(), xr = L.hipR.clone().sub(L.hipL); xr.addScaledVector(up, -xr.dot(up)).normalize();
+    const zz = new THREE.Vector3().crossVectors(xr, up);
+    _m.makeBasis(xr, up, zz); const qb = new THREE.Quaternion().setFromRotationMatrix(_m);
+    P.body.quaternion.copy(qb); P.body.position.copy(hip).sub(new THREE.Vector3(0, 0.92, 0).applyQuaternion(qb));
+    const qbi = qb.clone().invert();
+    const aim = (pv, child, a, b, c, rest) => {
+      const d1 = L[b].clone().sub(L[a]).applyQuaternion(qbi).normalize(); pv.quaternion.setFromUnitVectors(rest, d1);
+      const qi = qb.clone().multiply(pv.quaternion).invert();
+      const d2 = L[c].clone().sub(L[b]).applyQuaternion(qi).normalize(); child.quaternion.setFromUnitVectors(rest, d2);
+    };
+    aim(P.legL, P.kneeL, 'hipL', 'kneeL', 'footL', DOWN); aim(P.legR, P.kneeR, 'hipR', 'kneeR', 'footR', DOWN);
+    aim(P.armL, P.elbowL, 'shL', 'elbL', 'handL', DOWN); aim(P.armR, P.elbowR, 'shR', 'elbR', 'handR', DOWN);
+    P.head.quaternion.setFromUnitVectors(UP, L.head.clone().sub(sh).applyQuaternion(qbi).normalize());
+  }
+  push(at, imp) { for (const k of RD) { const d = this.p[k].distanceTo(at); if (d < 0.6) this.o[k].addScaledVector(imp, -(1 - d / 0.6) / 60); } this.sleep = 0; }
+  center() { return this.p.hipL.clone().add(this.p.hipR).multiplyScalar(0.5); }
+}
+
+// --- NPC
+const PART_RU = {head: 'голову', body: 'корпус', armL: 'левую руку', armR: 'правую руку', legL: 'левую ногу', legR: 'правую ногу'};
 class Npc {
   constructor(kind, look, x, z, name, lines) {
-    Object.assign(this, {kind, name, lines, hp: 60, state: 'wander', home: new THREE.Vector3(x, 0, z), wait: 0, speed: 1.4, atk: 0, downT: 0,
-      radius: 14, walk: 0, fleeT: 0, swing: 0, talked: false, flash: 0, vx: 0, vz: 0});
+    Object.assign(this, {kind, name, lines, hp: kind === 'cop' ? 90 : 60, state: kind === 'cop' ? 'patrol' : 'wander', home: new THREE.Vector3(x, 0, z), wait: 0, speed: 1.4, atk: 0, downT: 0,
+      radius: 14, walk: 0, fleeT: 0, swing: 0, talked: false, flash: 0, vx: 0, vz: 0, dizzy: 0, shootT: 1, wp: null, bruises: [], rag: null,
+      inj: {head: 0, body: 0, armL: 0, armR: 0, legL: 0, legR: 0}});
     const b = buildPerson(look);
     this.obj = b.root; this.parts = b.parts; this.label = look.label || 'Поговорить';
     this.obj.position.set(x, 0, z); this.obj.userData.npc = this;
     this.target = this.home.clone();
     scene.add(this.obj); NPCS.push(this);
-    this.mats = []; this.obj.traverse(o => { if (o.isMesh && !this.mats.includes(o.material)) this.mats.push(o.material); });
+    this.mats = []; this.obj.traverse(o => { if (o.isMesh && !this.mats.includes(o.material) && o.material.emissive) this.mats.push(o.material); });
   }
   get pos() { return this.obj.position; }
   use() {
-    if (this.kind === 'seller') return openShop();
+    if (this.useFn) return this.useFn();
     if (this.kind === 'gop' && this.state === 'chase') return say(this.name, 'Ну всё, тебе конец!');
+    if (this.kind === 'cop' && wanted) return say(this.name, 'Стоять! Руки за голову!');
     if (this.lines.length) say(this.name, this.lines[Math.random() * this.lines.length | 0]);
   }
-  hit(dmg, from) {
-    if (this.state === 'down') return;
-    this.flash = 0.15;
-    const dx = this.pos.x - from.x, dz = this.pos.z - from.z, d = Math.hypot(dx, dz) || 1;
-    this.vx += dx / d * 4; this.vz += dz / d * 4;
-    if (this.kind === 'gop') {
-      this.hp -= dmg;
-      if (this.state !== 'chase') { this.state = 'chase'; say(this.name, ['Ах ты так?!', 'Щас получишь!', 'Ну всё, конец тебе!'][Math.random() * 3 | 0]); }
-      if (this.hp <= 0) this.knockDown();
-    } else if (this.kind === 'baba') say(this.name, 'Ах ты хулиган! Милицию вызову!');
+  partOf(mesh) { let o = mesh; while (o && o !== this.obj) { if (o.userData.part) return o.userData.part; o = o.parent; } return 'body'; }
+  bruise(mesh, point) {
+    let pv = mesh; while (pv && !pv.isGroup) pv = pv.parent; if (!pv) return;
+    const b = new THREE.Mesh(bruiseGeo, bruiseMats[Math.min(3, this.bruises.length / 3 | 0)]);
+    pv.add(b); b.position.copy(pv.worldToLocal(point.clone())); b.scale.setScalar(rnd(0.028, 0.045));
+    this.bruises.push(b); if (this.bruises.length > 24) { const o = this.bruises.shift(); o.parent && o.parent.remove(o); }
+    if (BLOOD && Math.random() < 0.35) { const d = new THREE.Mesh(bruiseGeo, bloodMat); pv.add(d); d.position.copy(b.position); d.scale.setScalar(0.022); this.bruises.push(d); }
+  }
+  hit(dmg, from, info = {}) {
+    const dir = new THREE.Vector3(this.pos.x - from.x, 0, this.pos.z - from.z).normalize();
+    if (info.point && info.obj) this.bruise(info.obj, info.point);
+    if (info.point) bloodBurst(info.point, dir, info.src === 'gun' ? 12 : 5);
+    if (this.state === 'down') { if (this.rag && info.point) this.rag.push(info.point, dir.clone().multiplyScalar(info.src === 'gun' ? 5 : 2.5)); return; }
+    const part = info.obj ? this.partOf(info.obj) : 'body';
+    const mul = part === 'head' ? 1.5 : part === 'body' ? 1 : 0.8;
+    this.inj[part] = Math.min(1, this.inj[part] + dmg * mul / 55);
+    if (part === 'head') this.dizzy = 1.2 + this.inj.head * 2;
+    this.flash = 0.15; this.vx += dir.x * 4; this.vz += dir.z * 4;
+    if (info.src !== 'npc') crimeCheck(this);
+    if (this.kind === 'gop' || this.kind === 'cop') {
+      this.hp -= dmg * mul;
+      if (this.kind === 'gop' && this.state !== 'chase') { this.state = 'chase'; say(this.name, ['Ах ты так?!', 'Щас получишь!', 'Ну всё, конец тебе!'][Math.random() * 3 | 0]); }
+      if (this.kind === 'gop' && info.src !== 'car' && Math.random() < 0.5) say(this.name, part === 'head' ? 'Ай, голова!' : part.startsWith('leg') ? 'Ай, нога!' : part.startsWith('arm') ? 'Рука-а!' : 'Ох...', 1.5);
+    } else if (this.kind === 'baba') { say(this.name, 'Ах ты хулиган! Милицию вызову!'); if (info.src === 'gun' || info.src === 'car') this.hp -= dmg; }
     else if (this.kind === 'seller') say(this.name, 'Ты чё машешь руками? Покупай давай!');
-    else {
-      this.hp -= dmg; this.fleeT = 4; this.state = 'flee';
-      say(this.name, ['Эй! Ты чего?!', 'Помогите!', 'Отстань!'][Math.random() * 3 | 0]);
-      if (this.hp <= 0) this.knockDown();
-    }
+    else { this.hp -= dmg * mul; this.fleeT = 5; this.state = 'flee'; say(this.name, ['Эй! Ты чего?!', 'Помогите!', 'Отстань!', 'Милиция!'][Math.random() * 4 | 0]); }
+    if (this.hp <= 0) this.knockDown(dir.multiplyScalar(info.src === 'car' ? 9 : info.src === 'gun' ? 4 : 3).add(new THREE.Vector3(0, info.src === 'car' ? 4 : 1.2, 0)), info.point);
   }
-  knockDown() {
-    this.state = 'down'; this.downT = this.kind === 'gop' ? 12 : 14;
-    this.parts.body.rotation.x = -Math.PI / 2; this.parts.body.position.set(0, 0.18, 0.9);
-    if (this.kind === 'gop') { spawnCoin(this.pos.x + 0.6, this.pos.z + 0.3, 40 + (Math.random() * 50 | 0)); say('', this.name + ' в отключке. Из кармана выпали деньги.'); statsGop++; }
+  knockDown(imp, at) {
+    if (this.state === 'sit') { this.parts.legL.rotation.x = this.parts.legR.rotation.x = 0; this.parts.kneeL.rotation.x = this.parts.kneeR.rotation.x = 0; this.parts.body.position.y = 0; }
+    this.state = 'down'; this.downT = this.kind === 'cop' ? 16 : 13; this.vx = this.vz = 0;
+    if (this.parts.gun) { this.parts.gun.visible = false; this.parts.flash.visible = false; }
+    this.rag = new Ragdoll(this, imp || new THREE.Vector3(0, 1, 0), at);
+    setTimeout(() => { if (this.state === 'down' && this.rag) { const c = this.rag.p.head; bloodSplat(c.x, c.z, rnd(0.25, 0.4)); } }, 1500);
+    if (this.kind === 'gop') { spawnCoin(this.pos.x + 0.6, this.pos.z + 0.3, 40 + (Math.random() * 50 | 0)); if (near(this, 30)) say('', this.name + ' в отключке. Из кармана выпали деньги.'); statsGop++; }
+    if (this.kind === 'cop') { const c = this.pos; spawnPickup(hasGun ? 'ammo' : 'gun', c.x + 0.5, c.z + 0.4); if (near(this, 30)) say('', this.name + ' лежит. Рядом валяется ' + (hasGun ? 'коробка патронов.' : 'пистолет!')); setWanted('Нападение на милиционера!'); }
   }
-  standUp() { this.parts.body.rotation.x = 0; this.parts.body.position.set(0, 0, 0); this.hp = 60; this.state = 'wander'; }
+  standUp() {
+    const P = this.parts;
+    if (this.rag) { const c = this.rag.center(); this.pos.x = c.x; this.pos.z = c.z; this.rag = null; }
+    P.body.quaternion.identity(); P.body.position.set(0, 0, 0);
+    for (const k of ['legL', 'legR', 'kneeL', 'kneeR', 'armL', 'armR', 'elbowL', 'elbowR', 'head']) P[k].quaternion.identity();
+    P.elbowL.rotation.x = P.elbowR.rotation.x = 0.25;
+    const q = {x: this.pos.x, z: this.pos.z}; pushOut(q, 0.35); this.pos.x = q.x; this.pos.z = q.z;
+    this.hp = this.kind === 'cop' ? 90 : 60; this.state = this.kind === 'cop' ? 'patrol' : 'wander';
+    for (const k in this.inj) this.inj[k] *= 0.6;
+  }
   lookToward(x, z, k) {
     const dx = x - this.pos.x, dz = z - this.pos.z; if (dx * dx + dz * dz < 1e-4) return;
     const a = Math.atan2(-dx, -dz); let d = a - this.obj.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     this.obj.rotation.y += d * clamp(k, 0, 1);
   }
+  copLogic(dt, p, tx, tz, dp) {
+    const P = this.parts;
+    if (wanted && onStreet() && dp < 60) {
+      const see = !segBlocked(this.pos.x, this.pos.z, p.x, p.z);
+      if (see) wantedT = 0;
+      P.gun.visible = true; P.armR.rotation.x = 1.45; P.elbowR.rotation.x = 0.05;
+      this.lookToward(p.x, p.z, dt * 6);
+      this.shootT -= dt;
+      if (see && dp < 33 && this.shootT <= 0) {
+        this.shootT = 1.0 + Math.random() * 0.8 + this.inj.armR * 1.5; P.flash.visible = true; setTimeout(() => P.flash.visible = false, 70);
+        sfx('shot', clamp(1 - dp / 45, 0.15, 1));
+        const ch = clamp(0.85 - dp * 0.02, 0.2, 0.85) * (car ? 0.55 : 1) * (1 - this.inj.armR * 0.5) * (this.dizzy > 0 ? 0.4 : 1);
+        if (Math.random() < ch) playerDamage(8 + (Math.random() * 7 | 0));
+      }
+      if (dp > 11 || !see) return [tx / dp * 3.3, tz / dp * 3.3];
+      return [0, 0];
+    }
+    if (P.gun.visible) { P.gun.visible = false; P.armR.rotation.x = 0; P.elbowR.rotation.x = 0.25; }
+    if (!this.wp || Math.hypot(this.wp[0] - this.pos.x, this.wp[1] - this.pos.z) < 1) {
+      const c = COP_WP.filter(w => (Math.abs(w[0] - this.pos.x) < 4 || Math.abs(w[1] - this.pos.z) < 4) && Math.hypot(w[0] - this.pos.x, w[1] - this.pos.z) > 3);
+      this.wp = c.length ? c[Math.random() * c.length | 0] : COP_WP[Math.random() * COP_WP.length | 0];
+    }
+    const wx = this.wp[0] - this.pos.x, wz = this.wp[1] - this.pos.z, wl = Math.hypot(wx, wz) || 1;
+    this.lookToward(this.pos.x + wx, this.pos.z + wz, dt * 4);
+    if (dp < 6.6 && !this.talked && !car && onStreet()) { this.talked = true; say(this.name, this.lines[Math.random() * this.lines.length | 0]); }
+    if (dp > 15) this.talked = false;
+    return [wx / wl * 1.3, wz / wl * 1.3];
+  }
   update(dt) {
-    if (this.flash > 0) { this.flash -= dt; for (const m of this.mats) m.emissive?.setRGB(this.flash > 0 ? 0.6 : 0, 0, 0); }
-    const p = player.pos, tx = p.x - this.pos.x, tz = p.z - this.pos.z, dp = Math.hypot(tx, tz);
+    if (this.flash > 0) { this.flash -= dt; for (const m of this.mats) m.emissive.setRGB(this.flash > 0 ? 0.6 : 0, 0, 0); }
+    if (this.state === 'down') {
+      this.downT -= dt;
+      if (this.rag) { if (this.rag.step(Math.min(dt, 1 / 30))) this.rag.apply(); }
+      if (this.downT <= 0) { if (this.kind === 'gop') return respawnGop(this); this.standUp(); }
+      return;
+    }
+    for (const k in this.inj) this.inj[k] = Math.max(0, this.inj[k] - dt * 0.006);
+    if (this.dizzy > 0) this.dizzy -= dt;
+    const p = player.pos, tx = p.x - this.pos.x, tz = p.z - this.pos.z, dp = Math.hypot(tx, tz) || 0.001;
     let mx = 0, mz = 0; const P = this.parts;
-    switch (this.state) {
-      case 'down':
-        this.downT -= dt;
-        if (this.downT <= 0) { if (this.kind === 'gop') return respawnGop(this); this.standUp(); }
-        return;
+    const legMul = 1 - 0.32 * (this.inj.legL + this.inj.legR), armR = this.inj.armR;
+    if (this.kind === 'cop') [mx, mz] = this.copLogic(dt, p, tx, tz, dp);
+    else switch (this.state) {
       case 'sit': case 'stand': this.lookToward(p.x, p.z, dt * 2); break;
       case 'chase':
         if (dp > 30 || !onStreet() || car) this.state = 'wander';
         else if (dp > 1.15) { mx = tx / dp * 3.4; mz = tz / dp * 3.4; }
         this.lookToward(p.x, p.z, dt * 6);
         this.atk -= dt;
-        if (dp < 1.4 && this.atk <= 0) { this.atk = 1.1; this.swing = 0.3; P.armR.rotation.x = 1.6; P.elbowR.rotation.x = 0.1; }
-        if (this.swing > 0) { this.swing -= dt; if (this.swing <= 0) { P.armR.rotation.x = 0; P.elbowR.rotation.x = 0.25; if (dp < 1.7) { playerDamage(7 + (Math.random() * 8 | 0)); sfx('hit'); } } }
+        if (dp < 1.4 && this.atk <= 0 && this.dizzy <= 0) { this.atk = 1.1 * (1 + armR * 1.5); this.swing = 0.3 + armR * 0.25; P.armR.rotation.x = 1.6; P.elbowR.rotation.x = 0.1; }
+        if (this.swing > 0) { this.swing -= dt; if (this.swing <= 0) { P.armR.rotation.x = 0; P.elbowR.rotation.x = 0.25; if (dp < 1.7) { playerDamage(Math.round((7 + (Math.random() * 8 | 0)) * (1 - armR * 0.6))); sfx('hit'); } } }
         break;
       case 'flee':
         this.fleeT -= dt; if (this.fleeT <= 0) this.state = 'wander';
-        mx = -tx / (dp || 1) * 4; mz = -tz / (dp || 1) * 4; this.lookToward(this.pos.x + mx, this.pos.z + mz, dt * 6); break;
+        mx = -tx / dp * 4; mz = -tz / dp * 4; this.lookToward(this.pos.x + mx, this.pos.z + mz, dt * 6); break;
       case 'wander': {
         this.wait -= dt;
         const ex = this.target.x - this.pos.x, ez = this.target.z - this.pos.z, el = Math.hypot(ex, ez);
@@ -750,48 +1163,109 @@ class Npc {
         if (dp > 8) this.talked = false;
       }
     }
+    mx *= legMul; mz *= legMul;
+    if (this.dizzy > 0) { mx += Math.sin(performance.now() / 180) * 0.8; mz += Math.cos(performance.now() / 230) * 0.8; }
     const k = Math.min(1, dt * 8);
     this.vx += (mx - this.vx) * k; this.vz += (mz - this.vz) * k;
     const q = {x: this.pos.x + this.vx * dt, z: this.pos.z + this.vz * dt};
-    if (pushOut(q, 0.3) && this.state === 'wander') { this.wait = 0; this.target.copy(this.pos); }
+    if (pushOut(q, 0.3) && (this.state === 'wander' || this.state === 'patrol')) { this.wait = 0; this.target.copy(this.pos); this.wp = null; }
     this.pos.x = q.x; this.pos.z = q.z;
     if (this.state === 'sit') return;
+    // анимация: хромота, висящая рука, шатание
     const hv = Math.hypot(this.vx, this.vz);
     this.walk += hv * dt * 3.2;
     const sw = Math.sin(this.walk) * Math.min(1, hv) * 0.7;
-    P.legL.rotation.x = sw; P.legR.rotation.x = -sw;
-    P.kneeL.rotation.x = -Math.max(0, -sw) * 1.3; P.kneeR.rotation.x = -Math.max(0, sw) * 1.3;
-    if (P.armR.rotation.x < 1) P.armR.rotation.x = -sw * 0.7;
-    P.armL.rotation.x = sw * 0.7; P.elbowL.rotation.x = 0.25 + Math.max(0, sw) * 0.5;
+    P.legL.rotation.x = sw * (1 - 0.6 * this.inj.legL); P.legR.rotation.x = -sw * (1 - 0.6 * this.inj.legR);
+    P.kneeL.rotation.x = -Math.max(0, -sw) * 1.3 * (1 - 0.5 * this.inj.legL); P.kneeR.rotation.x = -Math.max(0, sw) * 1.3 * (1 - 0.5 * this.inj.legR);
+    if (P.armR.rotation.x < 1) { P.armR.rotation.x = -sw * 0.7 * (1 - armR); P.armR.rotation.z = armR * 0.12; P.elbowR.rotation.x = 0.25 * (1 - armR); }
+    P.armL.rotation.x = sw * 0.7 * (1 - this.inj.armL); P.armL.rotation.z = -this.inj.armL * 0.12; P.elbowL.rotation.x = (0.25 + Math.max(0, sw) * 0.5) * (1 - this.inj.armL);
+    const limp = (this.inj.legR - this.inj.legL) * Math.abs(Math.sin(this.walk)) * Math.min(1, hv) * 0.12;
+    P.body.rotation.z = limp + (this.dizzy > 0 ? Math.sin(performance.now() / 160) * 0.1 : 0);
+    P.head.rotation.z = this.dizzy > 0 ? Math.sin(performance.now() / 120) * 0.25 : 0;
     P.body.position.y = Math.abs(Math.sin(this.walk)) * 0.03 * Math.min(1, hv);
   }
 }
-const GOP_LOOKS = [{top: 0x222a4d, bottom: 0x222a4d, stripes: true, cap: 0x141414, shoes: 0xf2f2f2, label: 'Поговорить: гопник'},
-                   {top: 0x333333, bottom: 0x333333, stripes: true, cap: 0x141414, shoes: 0xf2f2f2, label: 'Поговорить: гопник'},
-                   {top: 0x6b1f1f, bottom: 0x222222, stripes: true, hair: 0x1a1410, shoes: 0xf2f2f2, label: 'Поговорить: гопник'}];
+function near(n, d) { return Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z) < d; }
+// нарушение на глазах у милиции
+function crimeCheck(victim) {
+  if (victim.kind === 'cop') return setWanted('Нападение на милиционера!');
+  if (victim.kind === 'gop') return;
+  for (const c of NPCS) if (c.kind === 'cop' && c.state !== 'down' && Math.hypot(c.pos.x - victim.pos.x, c.pos.z - victim.pos.z) < 25 && !segBlocked(c.pos.x, c.pos.z, victim.pos.x, victim.pos.z)) return setWanted('Хулиганство на глазах у милиции!');
+}
+
+const GOP_LOOKS = [{top: 0x222a4d, bottom: 0x222a4d, stripes: true, cap: 0x141414, shoes: 0xf2f2f2}, {top: 0x333333, bottom: 0x333333, stripes: true, cap: 0x141414, shoes: 0xf2f2f2},
+                   {top: 0x6b1f1f, bottom: 0x222222, stripes: true, hair: 0x1a1410, shoes: 0xf2f2f2}, {top: 0x1f4d2a, bottom: 0x222a4d, stripes: true, bald: true, shoes: 0xf2f2f2}];
 const GOP_LINES = ['Э, слышь! Есть чё?', 'С какого района, а?', 'Семки будешь?', 'Чё смотришь? Иди куда шёл.', 'Дай позвонить, а...'];
-const GOP_NAMES = ['Гопник Валера', 'Гопник Колян', 'Гопник Стас', 'Гопник Димон'];
-const GOP_SPAWNS = [[9, 24], [21, 22.5], [26, 19], [15, 25]];
+const GOP_NAMES = ['Гопник Валера', 'Гопник Колян', 'Гопник Стас', 'Гопник Димон', 'Гопник Жека', 'Гопник Толян'];
+const GOP_SPAWN = [[9, 24], [21, 22.5], [26, 19], [60, 32], [78, 24], [100, 28], [20, 70], [114, 62], [74, 54]];
+const COP_SPAWN = [[14, 6.6], [30.6, 22], [60, 6.6], [86.6, 30], [50, 44.6], [110, 44.6], [86.6, 70]];
+const COP_NAMES = ['Лейтенант Сидоров', 'Сержант Петров', 'Сержант Кузин', 'Старшина Багров', 'Лейтенант Орлов', 'Сержант Зайцев', 'Капитан Громов'];
+const COP_WP = [[5, 6.6], [30.6, 6.6], [60, 6.6], [86.6, 6.6], [110, 6.6], [124, 6.6], [5, 44.6], [30.6, 44.6], [60, 44.6], [86.6, 44.6], [110, 44.6], [124, 44.6], [30.6, 25], [86.6, 25], [30.6, 66], [86.6, 66], [30.6, 86], [86.6, 86]].map(([x, y]) => [x * T, y * T]);
+const COP_LINES = ['Гражданин, не нарушаем.', 'Документики при себе?', 'Проходи, не задерживайся.', 'У гаражей опять шумят... Не видал кто?', 'Чего встал? Иди куда шёл.'];
+const COP_LOOK = {top: 0x4a5a72, bottom: 0x3e4c62, cop: true, hair: 0x3a2a1a, shoes: 0x0d0d0d};
 function spawnGop(i) {
-  const s = GOP_SPAWNS[i], g = new Npc('gop', GOP_LOOKS[i % 3], s[0] * T, s[1] * T, GOP_NAMES[i], GOP_LINES);
+  const s = GOP_SPAWN[i], g = new Npc('gop', GOP_LOOKS[i % 4], s[0] * T, s[1] * T, GOP_NAMES[i % GOP_NAMES.length], GOP_LINES);
   g.radius = 8; g.spawnI = i; g.label = 'Поговорить: ' + g.name; return g;
 }
-function respawnGop(g) {
-  scene.remove(g.obj); NPCS.splice(NPCS.indexOf(g), 1);
-  setTimeout(() => spawnGop(g.spawnI), 25000);
-}
+function respawnGop(g) { scene.remove(g.obj); NPCS.splice(NPCS.indexOf(g), 1); setTimeout(() => spawnGop(g.spawnI), 25000); }
+const PED_LOOKS = {
+  'Женщина в шарфе': () => ({top: [0x8c3a3a, 0x3a5a8c, 0x6a4a7a][Math.random() * 3 | 0], bottom: 0x2a2a33, skirt: 0x2a2a33, hair: 0x5a3a1a, longHair: true, beanie: 0xd9b84a}),
+  'Девушка в шапке': () => ({top: 0xd9d4c8, bottom: 0x334a7a, hair: 0x8c5a2e, longHair: true, beanie: [0xc0392b, 0x2a6ad9][Math.random() * 2 | 0]}),
+  'Парень в наушниках': () => ({top: 0x2a7a6a, bottom: 0x334066, hair: 0x2a1a10, phones: 0x111111}),
+  'Парень в худи': () => ({top: [0x555555, 0x8a2a2a, 0x2a4a7a][Math.random() * 3 | 0], bottom: 0x334066, hair: 0x3a2a1a, hood: true}),
+  'Мужчина в плаще': () => ({top: 0x8a7a5a, bottom: 0x333333, skirt: 0x8a7a5a, coat: true, hair: 0x555555, mustache: 0x444444}),
+  'Старушка с палочкой': () => ({top: 0x5a4a3a, bottom: 0x5a4a3a, skirt: 0x4a4a4a, scarf: [0x8a2a2a, 0x2a5a2a, 0x5a3a7a][Math.random() * 3 | 0], cane: true}),
+  'Мужчина с портфелем': () => ({top: 0x2a2a33, bottom: 0x2a2a33, hair: 0x2a1a10, case: true}),
+  'Парень в спортивке': () => ({top: 0x2a3a7a, bottom: 0x2a3a7a, stripes: true, hair: 0x2a1a10, shoes: 0xf2f2f2}),
+};
+const PED_LINES = ['Добрый день!', 'Не подскажете, который час?', 'Опять автобус опоздал...', 'В «Продуктах» пломбир завезли!', 'Гопники совсем обнаглели.', 'Говорят, гопники всем районом собираются...'];
 function spawnPeople() {
-  GOP_SPAWNS.forEach((_, i) => spawnGop(i));
-  const b = new Npc('baba', {top: 0x59452f, bottom: 0x59452f, skirt: 0x737373, scarf: 0xb8332e, sit: true, label: 'Поговорить с бабой Нюрой'},
-    7.9 * T, 5.5 * T - 0.05, 'Баба Нюра', ['Ох, молодёжь пошла...', 'Шаурму эту вашу не ешь! Ешь пирожки!', 'Опять гопники у гаражей сидят.', 'Вот в наше время колбаса была по 2.20!']);
-  b.state = 'sit'; b.obj.rotation.y = 0;
-  const s = new Npc('seller', {top: 0xbf4d6b, bottom: 0xbf4d6b, apron: 0x4d7abf, hair: 0xb35a29, longHair: true, label: 'Купить у продавщицы Зины'}, 40.3 * T, 13.5 * T, 'Продавщица Зина', []);
-  s.state = 'stand';
-  const peds = [{top: 0x33477f, bottom: 0x334066, hair: 0x40291a}, {top: 0xd9bf8c, bottom: 0x59402e, hair: 0x261a12}, {top: 0x407f4d, bottom: 0x4d6699, cap: 0xd9a626},
-                {top: 0xb32626, bottom: 0x334066, hair: 0x4d331a}, {top: 0x262629, bottom: 0x262629, hair: 0x666666, mustache: 0x555555}, {top: 0x804da6, bottom: 0x66408c, hair: 0x8c5a2e, longHair: true}];
-  const lines = ['Добрый день!', 'Не подскажете, который час?', 'Опять автобус опоздал...', 'В «Продуктах» пломбир завезли!', 'Гопники совсем обнаглели.'];
-  const spots = [[12, 6.5], [25, 6.8], [30.5, 15], [18, 14], [8, 12], [33, 9]];
-  spots.forEach((sp, i) => { const p = new Npc('ped', peds[i], sp[0] * T, sp[1] * T, 'Прохожий', lines); p.radius = 18; p.speed = rnd(1.1, 1.6); p.label = 'Поговорить с прохожим'; });
+  GOP_SPAWN.forEach((_, i) => spawnGop(i));
+  COP_SPAWN.forEach(([x, y], i) => { const c = new Npc('cop', COP_LOOK, x * T, y * T, COP_NAMES[i], COP_LINES); c.label = 'Поговорить с милиционером'; });
+  for (const e of MAP.ents) {
+    const x = e.x * T, z = e.y * T;
+    if (e.kind === 'baba') {
+      const b = new Npc('baba', {top: 0x59452f, bottom: 0x59452f, skirt: 0x737373, scarf: e.name === 'Баба Нюра' ? 0xb8332e : 0x2e6ab8, sit: e.name === 'Баба Нюра', label: 'Поговорить: ' + e.name}, x, z - (e.name === 'Баба Нюра' ? 0.05 : 0), e.name,
+        e.name === 'Баба Нюра' ? ['Ох, молодёжь пошла...', 'Шаурму эту вашу не ешь! Ешь пирожки!', 'Опять гопники у гаражей сидят.', 'Вот в наше время колбаса была по 2.20!'] : ['Ты с какого двора, милок?', 'Вчера опять гопота толпой бегала, орали «АЙДА» на весь район!', 'Нюрке привет передавай.']);
+      if (e.name === 'Баба Нюра') { b.state = 'sit'; b.obj.rotation.y = 0; } else { b.state = 'stand'; }
+    } else if (e.kind === 'civ' && !e.img) {
+      const lk = (PED_LOOKS[e.name] || PED_LOOKS['Парень в худи'])(); lk.label = 'Поговорить с прохожим';
+      const p = new Npc('ped', lk, x, z, e.name, PED_LINES); p.radius = 14; p.speed = rnd(1.1, 1.6); p.label = 'Поговорить: ' + e.name.toLowerCase();
+    } else if (e.img === 'grisha') {
+      const g = new Npc('civ', {top: 0x6a2a2a, bottom: 0x222222, cap: 0x222222, mustache: 0x2a1a10}, x, z, 'Продавец Гриша', ['Авторынок! Запорожец — 300, Жигули — 700, Волга — 1500. Подходи к машине и жми E.']);
+      g.state = 'stand'; g.label = 'Поговорить с Гришей (авторынок)';
+    } else if (e.img === 'mikh') {
+      const g = new Npc('civ', {top: 0x4a5a3a, bottom: 0x2a2a33, cap: 0x3a3a3a, mustache: 0x666666, hair: 0x777777}, x, z, 'Михалыч', ['Слыхал? Гопники у гаражей совсем распоясались. Наведи там тишину!', 'Мужик без машины — не мужик. Сходи к Грише на авторынок.', 'Я в твои годы уже на заводе работал!']);
+      g.state = 'stand'; g.label = 'Поговорить с Михалычем';
+    } else if (e.img === 'seller') {
+      const g = new Npc('seller', {top: 0x8a2a4a, bottom: 0x3a3a3a, apron: 0xf2f2f2, scarf: 0xd9a83a}, x, z, 'Торговка', []); g.state = 'stand'; g.useFn = () => openShop(SHOPS.market); g.label = 'Купить у торговки';
+    } else if (e.img === 'domino') {
+      addBox([x, 0.4, z], [1.2, 0.8, 0.9], cmat(0x6a4a2a)); addBox([x, 0.82, z], [1.0, 0.03, 0.7], cmat(0xe6e0cc), {collide: false});
+      for (const [dx, dz, ry] of [[0, -0.85, 0], [0, 0.85, Math.PI]]) { const g = new Npc('civ', {top: 0x5a5a4a, bottom: 0x333333, cap: 0x333333, hair: 0x888888, mustache: 0x999999, sit: true}, x + dx, z + dz, 'Дед Семёныч', ['Рыба!', 'Не мешай, сынок, тут игра серьёзная.', 'Ты чей будешь? С какого двора?']); g.state = 'sit'; g.obj.rotation.y = ry; g.label = 'Доминошники'; }
+    } else if (e.img === 'master') { const g = new Npc('civ', {top: 0x2a4a7a, bottom: 0x2a2a33, cap: 0x2a4a7a}, x, z, 'Начальник автопарка', ['Водители нужны! Но автобусы пока на ремонте. Заходи позже.']); g.state = 'stand'; g.label = 'Начальник автопарка'; }
+    else if (e.img === 'cop0') { const g = new Npc('civ', COP_LOOK, x, z, 'Капитан Громов', ['Хочешь в милицию? Подрасти сначала, боец!', 'Хулиганов на районе развелось... Ловим.']); g.state = 'stand'; g.label = 'Поговорить с капитаном Громовым'; }
+    else if (e.img === 'boss') { const g = new Npc('civ', {top: 0x1a1a1a, bottom: 0x1a1a1a, bald: true, mustache: 0x1a1a1a}, x, z, 'Бригадир Шрам', ['Ты кто такой? Работы для тебя нет. Пока.', 'Иди, малой, не мешай взрослым дядям.']); g.state = 'stand'; g.label = 'Поговорить с Бригадиром Шрамом'; }
+    else if (e.kind === 'cat') spawnCat(x, z);
+  }
+}
+const CATS = [];
+function spawnCat(x, z) {
+  const g = new THREE.Group(), fur = lam(0, fabric(0x8a6a4a, 'stripes')), o = g;
+  capM(o, 0.09, 0.42, [0, 0.2, 0], fur, null, [Math.PI / 2, 0, 0]);
+  sphM(o, 0.08, [0, 0.27, -0.24], fur);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.06, 4), fur); e.position.set(s * 0.045, 0.34, -0.24); o.add(e); sphM(o, 0.012, [s * 0.03, 0.29, -0.31], lam(0x6aa83a), null, 6); }
+  for (const [lx, lz] of [[-0.05, -0.14], [0.05, -0.14], [-0.05, 0.14], [0.05, 0.14]]) capM(o, 0.025, 0.18, [lx, 0.08, lz], fur);
+  const tail = capM(o, 0.02, 0.32, [0, 0.33, 0.25], fur, null, [0.5, 0, 0]);
+  g.position.set(x, 0, z); scene.add(g); g.traverse(m => { if (m.isMesh) m.userData.catRoot = g; });
+  CATS.push({g, tx: x, tz: z, t: 0, tail});
+}
+function updateCats(dt) {
+  for (const c of CATS) {
+    c.t -= dt; c.tail.rotation.z = Math.sin(performance.now() / 300) * 0.4;
+    if (c.t <= 0) { c.t = rnd(2, 6); c.tx = c.g.position.x + rnd(-6, 6); c.tz = c.g.position.z + rnd(-6, 6); }
+    const dx = c.tx - c.g.position.x, dz = c.tz - c.g.position.z, d = Math.hypot(dx, dz);
+    if (d > 0.3) { const q = {x: c.g.position.x + dx / d * 0.9 * dt, z: c.g.position.z + dz / d * 0.9 * dt}; if (pushOut(q, 0.2)) c.t = 0; c.g.position.x = q.x; c.g.position.z = q.z; c.g.rotation.y = Math.atan2(-dx, -dz); }
+  }
 }
 
 // ============================================================ машины: кузов из профиля с колёсными арками
@@ -889,7 +1363,7 @@ function buildCar(model, color) {
 class Car {
   constructor(model, color, name, owned, x, z, rot) {
     const b = buildCar(model, color);
-    Object.assign(this, b, {model, name, owned, speed: 0, steerV: 0, driven: false});
+    Object.assign(this, b, {model, name, owned, speed: 0, steerV: 0, driven: false, sale: false, price: 0});
     this.obj = b.g; this.obj.position.set(x, 0, z); this.obj.rotation.y = rot; this.obj.userData.car = this;
     this.obj.traverse(o => { if (o.isMesh) o.userData.carRoot = this; });
     this.label = owned ? `Сесть в «${name}»` : `«${name}» — чужая, заперта`;
@@ -919,8 +1393,8 @@ class Car {
     }
     if (crash && Math.abs(before) > 1.5) { if (Math.abs(before) > 7) sfx('crash'); this.speed = -before * 0.25; }
     // сбитые пешеходы
-    if (Math.abs(this.speed) > 5) for (const n of NPCS) if (n.state !== 'down') for (const c of this.circles())
-      if (Math.hypot(n.pos.x - c.x, n.pos.z - c.z) < c.r + 0.35) { n.hit(200, this.pos); sfx('hit'); break; }
+    if (Math.abs(this.speed) > 5) for (const n of NPCS) if (n.state !== 'down' && n.obj.visible) for (const c of this.circles())
+      if (Math.hypot(n.pos.x - c.x, n.pos.z - c.z) < c.r + 0.35) { n.hit(200, this.pos, {src: 'car', point: n.pos.clone().setY(1)}); sfx('hit'); break; }
     for (const w of this.wheels) w.rotation.x -= this.speed * dt / this.S.r;
     for (const s of this.steer) s.rotation.y = this.steerV * 0.45;
   }
@@ -929,16 +1403,22 @@ class Car {
 // ============================================================ игрок, состояние игры
 const player = {pos: new THREE.Vector3(), yaw: 0, pitch: 0, vy: 0, y: 0, hp: 100, bob: 0, stepAcc: 0, vx: 0, vz: 0};
 let money = 150, statsGop = 0, where = 'home', car = null, started = false, paused = false, inShop = false;
+let hasGun = false, ammo = 0, weapon = 'fists', wanted = false, wantedT = 0, lastZone = '';
 const ITEMS = [{id: 'shawarma', name: 'Шаурма', price: 120, heal: 60}, {id: 'pirozhok', name: 'Пирожок с капустой', price: 25, heal: 15},
   {id: 'kefir', name: 'Кефир', price: 40, heal: 20}, {id: 'plombir', name: 'Пломбир', price: 20, heal: 10},
-  {id: 'seeds', name: 'Семки', price: 6, heal: 4}, {id: 'lemon', name: 'Лимонад', price: 30, heal: 15}];
+  {id: 'seeds', name: 'Семки', price: 6, heal: 4}, {id: 'lemon', name: 'Лимонад', price: 30, heal: 15}, {id: 'apple', name: 'Яблоко', price: 8, heal: 8}];
+const SHOPS = {
+  zina: {title: 'Магазин «ПРОДУКТЫ»', line: 'Продавщица Зина: «Чего тебе, молодой человек?»', ids: ['shawarma', 'pirozhok', 'kefir', 'plombir', 'seeds', 'lemon'], bye: ['Продавщица Зина', 'Приходи ещё! Сдачу не забудь.']},
+  market: {title: 'Рынок', line: 'Торговка: «Подходи, выбирай! Всё своё, свежее!»', ids: ['apple', 'seeds', 'pirozhok', 'kefir'], bye: ['Торговка', 'Приходи ещё, внучок!']},
+  shaw: {title: 'Шаурмичная', line: 'Шаурмист: «Шаурма свежая, сегодня крутил!»', ids: ['shawarma', 'lemon'], bye: ['Шаурмист', 'Приятного аппетита, брат!']},
+};
 const inv = Object.fromEntries(ITEMS.map(i => [i.id, 0]));
-const coins = [];
+const coins = [], pickups = [];
 function onStreet() { return where === 'street'; }
 function uiOpen() { return inShop || paused || !started; }
 
-function enterHome() { fadeTo(() => { setPlayer(AP.x + 3, AP.z + 2, Math.PI / 2); where = 'home'; zone('Квартира №47'); }); }
-function exitHome() { fadeTo(() => { setPlayer(10.5 * T, 5 * T + 1.5, Math.PI); where = 'street'; zone('Наш двор'); }); }
+function enterHome() { fadeTo(() => { setPlayer(AP.x + 3, AP.z + 2, Math.PI / 2); where = 'home'; zone('Квартира №47'); if (wanted) { wanted = false; showMsg('Милиция потеряла твой след.', 2.2); updateHud(); } }); }
+function exitHome() { fadeTo(() => { setPlayer(10.5 * T, 5 * T + 1.5, Math.PI); where = 'street'; lastZone = ''; }); }
 function setPlayer(x, z, yaw, pitch = 0) { player.pos.set(x, 0, z); player.y = 0; player.yaw = yaw; player.pitch = pitch; }
 function homeSpawn() { setPlayer(AP.x - 2, AP.z + 0.5, -Math.PI / 2); where = 'home'; }
 function addMoney(n) { money += n; sfx('coin'); updateHud(); }
@@ -946,36 +1426,59 @@ function spawnCoin(x, z, value) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.25), new THREE.MeshLambertMaterial({color: 0x73b366, emissive: 0x1a400f}));
   m.position.set(x, 0.1, z); m.userData.value = value; scene.add(m); coins.push(m);
 }
+function spawnPickup(kind, x, z) {
+  const g = new THREE.Group();
+  if (kind === 'gun') { boxM(g, [0.05, 0.12, 0.22], [0, 0.12, 0], lam(0x111111)); boxM(g, [0.05, 0.14, 0.06], [0, 0.04, 0.06], lam(0x3a2a1a)); }
+  else { boxM(g, [0.22, 0.12, 0.14], [0, 0.07, 0], lam(0x5a6a3a)); boxM(g, [0.23, 0.03, 0.15], [0, 0.12, 0], lam(0xc8a83a)); }
+  g.position.set(x, 0.05, z); scene.add(g); pickups.push({g, kind});
+}
 function playerDamage(n) {
-  if (car) return;
-  player.hp -= n; $('hurt').style.opacity = 0.5; sfx('hurt'); updateHud();
+  if (where !== 'street' && n < 50) return;
+  player.hp -= car ? n * 0.6 : n; $('hurt').style.opacity = 0.5; sfx('hurt'); updateHud();
+}
+function setWanted(msg) {
+  if (!onStreet()) return;
+  if (!wanted) { wanted = true; showMsg('★ РОЗЫСК ★\n' + msg, 2.5); }
+  wantedT = 0; updateHud();
 }
 
-// ============================================================ взаимодействие и удары
+// ============================================================ взаимодействие, удары, стрельба
 const ray = new THREE.Raycaster();
 const center = new THREE.Vector2(0, 0);
-function aimTarget(maxD = 2.6) {
+function aimTarget(maxD = 2.6, onlyNpc = false) {
   ray.setFromCamera(center, camera); ray.far = maxD;
-  const objs = [...usables, ...NPCS.map(n => n.obj), ...CARS.map(c => c.obj)];
+  const cp = camera.position, R = maxD + 3;
+  const objs = NPCS.filter(n => n.obj.visible && Math.abs(n.pos.x - cp.x) < R && Math.abs(n.pos.z - cp.z) < R).map(n => n.obj);
+  if (!onlyNpc) { objs.push(...usables.filter(u => Math.abs(u.position.x - cp.x) < R + 3 && Math.abs(u.position.z - cp.z) < R + 3)); for (const c of CARS) if (Math.abs(c.pos.x - cp.x) < R + 4 && Math.abs(c.pos.z - cp.z) < R + 4) objs.push(c.obj); for (const c of CATS) objs.push(c.g); }
   const hits = ray.intersectObjects(objs, true);
   for (const h of hits) {
     const o = h.object; let t = null;
     if (o.userData.use) t = {label: o.userData.label, use: o.userData.use};
-    else if (o.userData.npcRoot) { const n = o.userData.npcRoot.userData.npc; t = {label: n.label, use: () => n.use(), npc: n}; }
-    else if (o.userData.carRoot) { const c = o.userData.carRoot; t = {label: c.label, use: () => c.owned ? enterCar(c) : say('', 'Чужая машина. Заперта.'), car: c}; }
+    else if (o.userData.npcRoot) { const n = o.userData.npcRoot.userData.npc; t = {label: n.state === 'down' ? n.name + ' (в отключке)' : n.label, use: () => n.state !== 'down' && n.use(), npc: n}; }
+    else if (o.userData.carRoot) { const c = o.userData.carRoot; t = {label: c.label, use: () => carUse(c), car: c}; }
+    else if (o.userData.catRoot) t = {label: 'Погладить кота Барсика', use: () => { sfx('meow'); say('Кот Барсик', 'Мрррр... Мяу!'); }};
     if (!t) continue;
-    const p = h.point, back = 0.12, d = h.distance;
-    const ex = camera.position.x + (p.x - camera.position.x) * Math.max(0, (d - back) / d), ez = camera.position.z + (p.z - camera.position.z) * Math.max(0, (d - back) / d);
-    if (!t.car && segBlocked(camera.position.x, camera.position.z, ex, ez)) return null;
-    t.dist = d; t.point = p; return t;
+    const p = h.point, d = h.distance, f = Math.max(0, (d - 0.12) / d);
+    if (!t.car && segBlocked(cp.x, cp.z, cp.x + (p.x - cp.x) * f, cp.z + (p.z - cp.z) * f)) return null;
+    t.dist = d; t.point = p; t.obj = o; return t;
   }
   return null;
+}
+function carUse(c) {
+  if (c.owned) return enterCar(c);
+  if (c.sale) {
+    if (money < c.price) return say('Продавец Гриша', `«${c.name}» стоит ${c.price} ₽. Подкопи деньжат!`);
+    money -= c.price; c.owned = true; c.sale = false; c.label = `Сесть в «${c.name}»`; sfx('coin'); updateHud();
+    showMsg(`Куплено: «${c.name}»!`, 2.5); say('Продавец Гриша', 'Ключи твои! Езди аккуратно.'); return;
+  }
+  say('', 'Чужая машина. Заперта.');
 }
 function doUse() {
   if (car) return exitCar();
   const t = aimTarget(); if (t) t.use();
 }
-const punch = [1, 1], punchHit = [true, true]; let punchNext = 0, eatT = 0, eatItem = '';
+const punch = [1, 1], punchHit = [true, true]; let punchNext = 0, eatT = 0, eatItem = '', gunCd = 0, gunKick = 0;
+function attack(h = -1) { if (weapon === 'gun' && hasGun) shoot(); else startPunch(h); }
 function startPunch(h = -1) {
   if (car || eatT > 0 || uiOpen()) return;
   if (h < 0) { h = punchNext; if (punch[h] < 1) h = 1 - h; if (punch[h] < 1) return; punchNext = 1 - h; }
@@ -984,20 +1487,40 @@ function startPunch(h = -1) {
   punch[h] = 0; punchHit[h] = false; sfx('whoosh');
 }
 function resolvePunch() {
-  const t = aimTarget(1.9);
-  if (t && t.npc) { t.npc.hit(16 + (Math.random() * 10 | 0), player.pos); sfx('hit'); return; }
+  const t = aimTarget(1.9, true);
   ray.setFromCamera(center, camera);
-  const d = ray.ray.direction, ex = camera.position.x + d.x * 1.3, ez = camera.position.z + d.z * 1.3;
-  if (segBlocked(camera.position.x, camera.position.z, ex, ez)) sfx('wall');
+  if (t && t.npc) {
+    const part = t.npc.partOf(t.obj), dmg = 16 + (Math.random() * 10 | 0);
+    t.npc.hit(dmg, player.pos, {obj: t.obj, point: t.point, src: 'fist'}); sfx('hit');
+    if (t.npc.state !== 'down' && t.npc.kind !== 'seller') say('', 'Удар в ' + PART_RU[part], 0.8);
+    return;
+  }
+  const d = ray.ray.direction, cp = camera.position;
+  if (segBlocked(cp.x, cp.z, cp.x + d.x * 1.3, cp.z + d.z * 1.3)) sfx('wall');
+}
+function shoot() {
+  if (gunCd > 0 || eatT > 0 || car || uiOpen()) return;
+  if (ammo <= 0) { gunCd = 0.3; sfx('wall'); say('', 'Патроны кончились! Q — кулаки.', 1.3); return; }
+  gunCd = 0.33; gunKick = 1; ammo--; sfx('shot', 1); updateHud();
+  const f = $('flash'); f.style.opacity = 1; setTimeout(() => f.style.opacity = 0, 60);
+  const cp = camera.position;
+  for (const n of NPCS) if (n.state !== 'down' && n.kind !== 'gop' && n.kind !== 'cop' && Math.hypot(n.pos.x - cp.x, n.pos.z - cp.z) < 20 && n.state !== 'sit') { n.state = 'flee'; n.fleeT = 5; }
+  if (NPCS.some(n => n.kind === 'cop' && n.state !== 'down' && Math.hypot(n.pos.x - cp.x, n.pos.z - cp.z) < 60)) setWanted('Стрельба во дворе!');
+  const t = aimTarget(35, true);
+  if (t && t.npc) { t.npc.hit(42 + (Math.random() * 12 | 0), player.pos, {obj: t.obj, point: t.point, src: 'gun'}); sfx('hit'); }
 }
 function eat(i) {
   const it = ITEMS[i]; if (!it || inv[it.id] <= 0 || eatT > 0 || car || uiOpen()) return;
   inv[it.id]--; eatT = 1.2; eatItem = it.id; sfx('eat'); updateHud();
   setTimeout(() => { player.hp = Math.min(100, player.hp + it.heal); say('', `Съел: ${it.name.toLowerCase()}. +${it.heal} здоровья`); updateHud(); }, 700);
 }
+function switchWeapon() {
+  if (!hasGun) return say('', 'У тебя только кулаки. Пистолет можно отобрать у милиционера...', 2);
+  weapon = weapon === 'gun' ? 'fists' : 'gun'; sfx('wall'); updateHud();
+}
 function enterCar(c) {
   car = c; c.driven = true; sfx('door');
-  $('hl').style.display = $('hr').style.display = 'none'; $('speed').style.display = 'block'; $('cross').style.display = 'none';
+  $('hl').style.display = $('hr').style.display = $('hg').style.display = 'none'; $('speed').style.display = 'block'; $('cross').style.display = 'none';
   camPos.copy(c.pos).add(new THREE.Vector3(Math.sin(c.obj.rotation.y) * 7, 3, Math.cos(c.obj.rotation.y) * 7));
   say('', IS_TOUCH ? `Ты сел в «${c.name}». Джойстик — газ и руль, E — выйти.` : `Ты сел в «${c.name}». W — газ, S — тормоз, A/D — руль, E — выйти.`);
 }
@@ -1006,7 +1529,7 @@ function exitCar() {
   const a = c.obj.rotation.y, side = c.S.W / 2 + 0.6;
   const q = {x: c.pos.x - Math.cos(a) * side, z: c.pos.z + Math.sin(a) * side}; pushOut(q, 0.35);
   setPlayer(q.x, q.z, a);
-  $('hl').style.display = $('hr').style.display = ''; $('speed').style.display = 'none'; $('cross').style.display = '';
+  $('speed').style.display = 'none'; $('cross').style.display = '';
 }
 
 // ============================================================ управление: клавиатура/мышь и сенсор
@@ -1018,15 +1541,16 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { if (inShop) closeShop(); else if (started) setPause(!paused); return; }
   if (uiOpen()) return;
   if (e.code === 'KeyE') doUse();
+  else if (e.code === 'KeyQ') switchWeapon();
   else if (e.code === 'KeyF' || e.code === 'F5') { e.preventDefault(); saveGame(true); }
-  else if (/^Digit[1-6]$/.test(e.code)) eat(+e.code.slice(5) - 1);
+  else if (/^Digit[1-7]$/.test(e.code)) eat(+e.code.slice(5) - 1);
   else if (e.code === 'Space') input.jump = true;
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 canvas.addEventListener('mousedown', e => {
   if (IS_TOUCH || uiOpen()) return;
   if (document.pointerLockElement !== canvas) { lockPtr(); return; }
-  startPunch(e.button === 2 ? 1 : 0);
+  attack(e.button === 2 ? 1 : 0);
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 function lockPtr() { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
@@ -1072,7 +1596,7 @@ if (IS_TOUCH) {
   };
   addEventListener('touchend', end); addEventListener('touchcancel', end);
   const tb = (id, fn) => $(id).addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); fn(); }, {passive: false});
-  tb('tPunch', () => startPunch()); tb('tUse', doUse); tb('tJump', () => input.jump = true);
+  tb('tPunch', () => attack()); tb('tGun', switchWeapon); tb('tUse', doUse); tb('tJump', () => input.jump = true);
   tb('tRun', () => { runToggle = !runToggle; $('tRun').classList.toggle('act', runToggle); });
   tb('tPause', () => started && setPause(true));
 }
@@ -1103,7 +1627,12 @@ function drawHands(now) {
     place(hv, W / 2 - w / 2 + 30 * s, H - h + 25 * s + lift * s, w, h); return;
   }
   hv.style.display = 'none';
-  if (car) return;
+  if (car) { $('hg').style.display = 'none'; return; }
+  if (weapon === 'gun' && hasGun) {
+    $('hl').style.display = $('hr').style.display = 'none'; const g = $('hg'), d = meta.gun; g.style.display = '';
+    place(g, W / 2 + (d.ox + bx) * s, H + (d.oy + by + gunKick * 12) * s, d.w * s, d.h * s); return;
+  }
+  $('hg').style.display = 'none';
   $('hl').style.display = $('hr').style.display = '';
   for (let h = 0; h < 2; h++) {
     const p = punch[h]; let ext = 0;
@@ -1115,17 +1644,30 @@ function drawHands(now) {
   }
 }
 const rctx = $('radar').getContext('2d');
+let mapCv = null;
+function buildMapImage() {
+  mapCv = document.createElement('canvas'); mapCv.width = MAP.w * 4; mapCv.height = MAP.h * 4; const g = mapCv.getContext('2d');
+  const FC = {F_asphalt: '#4a4a4e', F_walk: '#8a8a86', F_dirt: '#8b7350', F_field: '#3f8a35', F_line: '#3f8a35', F_rails: '#5a4a3a', F_grass: '#4f7a3a'};
+  for (let y = 0; y < MAP.h; y++) for (let x = 0; x < MAP.w; x++) {
+    const id = wid(x, y); let c = FC[floorAt(x, y)] || '#4f7a3a';
+    if (id) { const n = t0n(id); c = isFenceId(id) ? '#6a6a62' : /panel|entr|tall/i.test(n) ? '#c9b48e' : /gar/.test(n) ? '#7d7468' : /wood/.test(n) ? '#9a6a3a' : /school|sch/.test(n) ? '#d8c89a' : /fac|ware/.test(n) ? '#7a4a3a' : '#a0523a'; }
+    if (inShopRect(x, y)) c = '#a0523a';
+    g.fillStyle = c; g.fillRect(x * 4, y * 4, 4, 4);
+  }
+}
 function drawRadar() {
-  const c = rctx, S = 340, R = 160, cx = S / 2, cy = S / 2, scale = R / 70;
+  const c = rctx, S = 340, R = 160, cx = S / 2, cy = S / 2, scale = R / 80;
   c.clearRect(0, 0, S, S);
   c.save(); c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.clip();
   if (where === 'home') { c.fillStyle = '#2b2b2b'; c.fillRect(0, 0, S, S); c.fillStyle = '#aaa'; c.font = 'bold 30px Arial'; c.textAlign = 'center'; c.fillText('ДОМА', cx, cy + 10); c.restore(); ring(); return; }
   const px = car ? car.pos.x : player.pos.x, pz = car ? car.pos.z : player.pos.z, yaw = car ? car.obj.rotation.y : player.yaw;
   c.fillStyle = '#4f7a3a'; c.fillRect(0, 0, S, S);
   c.translate(cx, cy); c.rotate(yaw); c.scale(scale, scale); c.translate(-px, -pz);
-  for (const r of radarRects) { c.fillStyle = r[4]; c.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); }
+  if (mapCv) { c.imageSmoothingEnabled = false; c.drawImage(mapCv, 0, 0, MAP.w * T, MAP.h * T); }
+  for (const n of NPCS) if (n.kind === 'cop' && n.state !== 'down' && n.obj.visible !== undefined) { c.fillStyle = wanted && (performance.now() / 250 | 0) % 2 ? '#ff3030' : '#3a7aff'; c.beginPath(); c.arc(n.pos.x, n.pos.z, 2, 0, 7); c.fill(); }
   for (const n of NPCS) if (n.kind === 'gop' && n.state !== 'down') { c.fillStyle = n.state === 'chase' ? '#ff2020' : '#d04040'; c.beginPath(); c.arc(n.pos.x, n.pos.z, 1.6, 0, 7); c.fill(); }
   for (const k of coins) { c.fillStyle = '#7fe07a'; c.beginPath(); c.arc(k.position.x, k.position.z, 1.4, 0, 7); c.fill(); }
+  for (const k of pickups) { c.fillStyle = '#ffffff'; c.fillRect(k.g.position.x - 1.5, k.g.position.z - 1.5, 3, 3); }
   const my = CARS[0]; if (my && car !== my) { c.fillStyle = '#4ea3ff'; c.fillRect(my.pos.x - 2, my.pos.z - 2, 4, 4); }
   c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(35 * T, 12.5 * T, 2.4, 0, 7); c.fill();   // магазин
   c.restore();
@@ -1140,6 +1682,10 @@ function drawRadar() {
 function updateHud() {
   $('hpf').style.width = clamp(player.hp, 0, 100) + '%';
   $('money').textContent = '₽' + String(Math.max(0, money)).padStart(8, '0');
+  $('ammo').textContent = hasGun ? (weapon === 'gun' ? '🔫 ' : '') + 'патроны: ' + ammo : '';
+  const st = $('stars'); st.textContent = wanted ? '★★' : ''; st.className = wanted ? 'on' : '';
+  $('weap').querySelector('img').src = weapon === 'gun' && hasGun ? 'ui/gun.png' : 'ui/handR.png';
+  if (IS_TOUCH) $('tGun').style.display = hasGun ? 'flex' : 'none';
   const box = $('inv'); box.innerHTML = '';
   ITEMS.forEach((it, i) => {
     const d = document.createElement('div'); d.className = 'slot' + (inv[it.id] > 0 ? '' : ' off');
@@ -1155,17 +1701,18 @@ function zone(name) { const z = $('zone'); z.textContent = name; z.style.opacity
 function fadeTo(fn) { const f = $('fade'); f.style.opacity = 1; setTimeout(() => { sfx('door'); fn(); f.style.opacity = 0; }, 260); }
 
 // ============================================================ магазин и меню
-function openShop() {
-  inShop = true; if (document.pointerLockElement) document.exitPointerLock();
-  const p = $('shop');
-  p.innerHTML = `<h2>Магазин «ПРОДУКТЫ»</h2><p>Продавщица Зина: «Чего тебе, молодой человек?»</p>` +
-    ITEMS.map((it, i) => `<div class="row"><img src="ui/item_${it.id}.png"><div class="nm">${it.name} <small style="color:#999">(+${it.heal} здоровья)</small></div><div class="pr">${it.price} ₽</div><button data-i="${i}" ${money < it.price ? 'disabled' : ''}>Купить</button></div>`).join('') +
+let shopCfg = null;
+function openShop(cfg) {
+  shopCfg = cfg = cfg || shopCfg; inShop = true; if (document.pointerLockElement) document.exitPointerLock();
+  const p = $('shop'), list = ITEMS.filter(it => cfg.ids.includes(it.id));
+  p.innerHTML = `<h2>${cfg.title}</h2><p>${cfg.line}</p>` +
+    list.map(it => `<div class="row"><img src="ui/item_${it.id}.png"><div class="nm">${it.name} <small style="color:#999">(+${it.heal} здоровья)</small></div><div class="pr">${it.price} ₽</div><button data-id="${it.id}" ${money < it.price ? 'disabled' : ''}>Купить</button></div>`).join('') +
     `<p style="color:#4caf50;font-weight:bold">В кармане: ${money} ₽</p><button class="btn" id="shopClose">УЙТИ</button>`;
   p.style.display = 'block';
-  p.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { const it = ITEMS[+b.dataset.i]; if (money >= it.price) { money -= it.price; inv[it.id]++; sfx('coin'); updateHud(); openShop(); } });
+  p.querySelectorAll('button[data-id]').forEach(b => b.onclick = () => { const it = ITEMS.find(i => i.id === b.dataset.id); if (money >= it.price) { money -= it.price; inv[it.id]++; sfx('coin'); updateHud(); openShop(); } });
   $('shopClose').onclick = closeShop;
 }
-function closeShop() { inShop = false; $('shop').style.display = 'none'; if (!IS_TOUCH) lockPtr(); say('Продавщица Зина', 'Приходи ещё! Сдачу не забудь.'); }
+function closeShop() { inShop = false; $('shop').style.display = 'none'; if (!IS_TOUCH) lockPtr(); if (shopCfg) say(shopCfg.bye[0], shopCfg.bye[1]); }
 function setPause(on) {
   paused = on; $('pause').style.display = on ? 'block' : 'none';
   if (on && document.pointerLockElement) document.exitPointerLock();
@@ -1179,6 +1726,9 @@ function begin() {
 $('bNew').onclick = () => { homeSpawn(); begin(); say('Мама (записка)', 'Сынок, на шаурму 150 ₽. Магазин за домом, у дороги. Не дерись с гопниками!', 6); };
 $('bCont').onclick = () => { loadGame(); begin(); };
 $('pRes').onclick = () => setPause(false);
+function bloodBtns() { for (const id of ['bBlood', 'pBlood']) $(id).textContent = 'КРОВЬ: ' + (BLOOD ? 'ВКЛ' : 'ВЫКЛ'); }
+for (const id of ['bBlood', 'pBlood']) $(id).onclick = () => { BLOOD = !BLOOD; localStorage.setItem('dvor3d_blood', BLOOD ? '1' : '0'); bloodBtns(); };
+bloodBtns();
 $('pSave').onclick = () => saveGame(true);
 $('pMenu').onclick = () => { saveGame(false); paused = false; started = false; $('pause').style.display = 'none'; $('hud').style.display = 'none'; $('hands').style.display = 'none'; showStart(); };
 document.querySelectorAll('#gfx .btn').forEach(b => {
@@ -1195,7 +1745,7 @@ function saveGame(show) {
   if (!started) return;
   const my = CARS[0];
   localStorage.setItem('dvor3d_save', JSON.stringify({money, hp: player.hp, inv, where, time: timeOfDay, fridge: fridgeFound,
-    pos: [player.pos.x, player.pos.z, player.yaw], car: [my.pos.x, my.pos.z, my.obj.rotation.y]}));
+    pos: [player.pos.x, player.pos.z, player.yaw], car: [my.pos.x, my.pos.z, my.obj.rotation.y], gun: hasGun, ammo, owned: CARS.map((c, i) => c.owned ? i : -1).filter(i => i >= 0)}));
   if (show) showMsg('Игра сохранена', 1.5);
 }
 function loadGame() {
@@ -1205,6 +1755,9 @@ function loadGame() {
   where = d.where || 'home'; timeOfDay = d.time ?? 0.36; fridgeFound = !!d.fridge;
   if (d.pos) setPlayer(d.pos[0], d.pos[1], d.pos[2]); else homeSpawn();
   if (d.car) { CARS[0].pos.set(d.car[0], 0, d.car[1]); CARS[0].obj.rotation.y = d.car[2]; }
+  hasGun = !!d.gun; ammo = d.ammo | 0; weapon = 'fists';
+  for (const i of d.owned || []) if (CARS[i]) { CARS[i].owned = true; CARS[i].sale = false; CARS[i].label = `Сесть в «${CARS[i].name}»`; }
+  if (where === 'street') lastZone = '';
   say('', 'С возвращением! Игра загружена.');
 }
 
@@ -1223,11 +1776,13 @@ function initAudio() {
     hurt: mk(0.25, (t, p) => ((t * 190 * (1 - p * 0.5)) % 1 * 2 - 1) * 0.3 * (1 - p)),
     eat: mk(0.5, (t, p) => r() * 0.3 * ((p * 3) % 1 < 0.3 ? 1 : 0)),
     step: mk(0.06, (t, p) => r() * 0.12 * (1 - p)),
+    shot: mk(0.3, (t, p) => (r() * 0.9 * Math.exp(-p * 9) + Math.sin(t * 6.283 * 70) * 0.6 * Math.exp(-p * 6))),
+    meow: mk(0.45, (t, p) => Math.sin(t * 6.283 * (500 + Math.sin(p * 3.14) * 300)) * 0.3 * Math.sin(p * 3.14)),
     crash: mk(0.35, (t, p) => (r() * 0.6 + Math.sin(t * 6.283 * 60) * 0.4) * (1 - p)),
   });
 }
 addEventListener('pointerdown', initAudio); addEventListener('touchstart', initAudio); addEventListener('keydown', initAudio);
-function sfx(n) { if (!AC || !SB[n]) return; const s = AC.createBufferSource(); s.buffer = SB[n]; const g = AC.createGain(); g.gain.value = 0.6; s.connect(g).connect(AC.destination); s.start(); }
+function sfx(n, vol = 1) { if (!AC || !SB[n]) return; const s = AC.createBufferSource(); s.buffer = SB[n]; const g = AC.createGain(); g.gain.value = 0.6 * vol; s.connect(g).connect(AC.destination); s.start(); }
 
 // ============================================================ главный цикл
 const camPos = new THREE.Vector3();
@@ -1259,7 +1814,24 @@ function frame(now) {
   if (started && !paused) {
     timeOfDay = (timeOfDay + dt / 600) % 1;
     updatePlayer(dt);
-    for (const n of [...NPCS]) n.update(dt);
+    const cpx = player.pos.x, cpz = player.pos.z;
+    for (const n of [...NPCS]) {
+      const d = Math.hypot(n.pos.x - cpx, n.pos.z - cpz);
+      n.obj.visible = d < (IS_TOUCH ? 70 : 95);
+      if (d < 110 || (n.kind === 'cop' && wanted)) n.update(dt);
+    }
+    updateCats(dt); updateDrops(dt);
+    if (gunCd > 0) gunCd -= dt; gunKick = Math.max(0, gunKick - dt * 6);
+    for (const k of [...pickups]) {
+      k.g.rotation.y += dt * 2;
+      if (!car && Math.hypot(k.g.position.x - cpx, k.g.position.z - cpz) < 1.3) {
+        if (k.kind === 'gun') { if (!hasGun) { hasGun = true; weapon = 'gun'; say('', 'Подобрал пистолет Макарова! ЛКМ — стрелять, Q — кулаки.', 4); } ammo += 12; }
+        else { ammo += 12; say('', '+12 патронов'); }
+        sfx('coin'); scene.remove(k.g); pickups.splice(pickups.indexOf(k), 1); updateHud();
+      }
+    }
+    if (wanted) { wantedT += dt; if (wantedT > 40) { wanted = false; showMsg('Милиция потеряла твой след.', 2.2); updateHud(); } }
+    if (onStreet()) { const zn = districtName(cpx / T, cpz / T); if (zn !== lastZone) { lastZone = zn; zone(zn); } }
     for (const c of CARS) c.update(dt);
     for (let h = 0; h < 2; h++) if (punch[h] < 1) { punch[h] = Math.min(1, punch[h] + dt / 0.3); if (!punchHit[h] && punch[h] >= 0.3) { punchHit[h] = true; resolvePunch(); } }
     if (eatT > 0) eatT -= dt;
@@ -1281,7 +1853,7 @@ function frame(now) {
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   }
   sky.position.copy(camera.position);
-  if (Math.floor(now / 250) !== Math.floor((now - dt * 1000) / 250)) updateDaylight();
+  if (Math.floor(now / 250) !== Math.floor((now - dt * 1000) / 250)) { updateDaylight(); updateLampPool(); }
   if (sun.userData.dir) { sun.position.copy(camera.position).addScaledVector(sun.userData.dir, 100); sun.target.position.copy(camera.position); }
   // подсказка (раз в 0.15 с)
   hintT -= dt;
@@ -1306,17 +1878,31 @@ function die() {
 }
 
 // ============================================================ сборка мира
-buildGround(); buildYard(); buildShop(); buildGarages(); buildFences(); buildProps(); buildApartment();
-mergeStatic();
-spawnPeople();
-new Car('zhiguli', 0xa82e24, 'Жигули', true, 13 * T, 23 * T, Math.PI / 2);
-new Car('zapor', 0xd9c799, 'Запорожец', false, 20 * T, 24.6 * T, -Math.PI / 2);
-new Car('volga', 0x1a1a1f, 'Волга', false, 36 * T, 27 * T, 0);
-homeSpawn(); updateDaylight(); updateHud();
-manager.onLoad = () => { $('load').style.display = 'none'; };
-setTimeout(() => $('load').style.display = 'none', 6000);
-if (TEST) { started = true; $('hud').style.display = 'block'; $('hands').style.display = 'block'; $('start').style.display = 'none'; }
-else showStart();
+async function build() {
+  MAP = await (await fetch('map.json')).json();
+  prepMap(); buildCity(); buildShop(); buildPropsFromMap(); buildApartment();
+  mergeStatic(); buildMapImage();
+  spawnPeople();
+  const CC = {zhig: 'zhiguli', zap: 'zapor', volga: 'volga'};
+  let first = true;
+  for (const e of MAP.ents) if (e.kind === 'car') {
+    const model = CC[e.ct] || 'zhiguli', x = e.x * T, z = e.y * T;
+    if (first && model === 'zhiguli') { first = false; continue; }
+    const col = e.sale ? {zhiguli: 0x2f6fa8, zapor: 0x5a8c4a, volga: 0xe8e4d8}[model] : {zhiguli: 0x8a8a8a, zapor: 0xd9c799, volga: 0x1a1a1f}[model];
+    const c = new Car(model, col, {zhiguli: 'Жигули', zapor: 'Запорожец', volga: 'Волга'}[model], false, x, z, -Math.PI / 2);
+    if (e.sale) { c.sale = true; c.price = {zhiguli: 700, zapor: 300, volga: 1500}[model]; c.label = `Купить «${c.name}» за ${c.price} ₽`; }
+  }
+  const mine = new Car('zhiguli', 0xa82e24, 'Жигули', true, 12.5 * T, 23.2 * T, -Math.PI / 2);
+  CARS.splice(CARS.indexOf(mine), 1); CARS.unshift(mine);
+  for (let i = 0; i < 25; i++) { const x = rnd(5, 125), y = rnd(6, 87); if (!wid(x | 0, y | 0)) { const r = Math.random(); spawnCoin(x * T, y * T, r < 0.15 ? 50 : r < 0.55 ? 10 : 5); } }
+  homeSpawn(); updateDaylight(); updateHud();
+  manager.onLoad = () => { $('load').style.display = 'none'; };
+  setTimeout(() => $('load').style.display = 'none', 6000);
+  if (TEST) { started = true; $('hud').style.display = 'block'; $('start').style.display = 'none'; $('hands').style.display = 'block'; }
+  else showStart();
+  window.__ready = true;
+}
+build();
 requestAnimationFrame(frame);
 
 // отладка для проверочных скриншотов
@@ -1324,7 +1910,7 @@ window.__dbg = {
   view(x, z, yaw, pitch = 0, w = 'street') { setPlayer(x * T, z * T, yaw, pitch); where = w; if (car) exitCar(); },
   home() { homeSpawn(); }, time(t) { timeOfDay = t; updateDaylight(); }, drive() { enterCar(CARS[0]); },
   carView(i, x, z, yaw) { const c = CARS[i]; setPlayer(x, z, yaw, -0.1); where = 'street'; },
-  punch() { startPunch(1); }, get st() { return {paused, started, inShop, car: !!car, punch: [...punch], aim: (aimTarget(1.9) || {}).label}; }, get CARS() { return CARS; }, get NPCS() { return NPCS; }, T, AP, setPlayer, eat, inv, player,
+  punch() { startPunch(1); }, shoot() { shoot(); }, give() { hasGun = true; ammo = 30; weapon = 'gun'; updateHud(); }, wanted(v) { if (v) setWanted('тест'); else wanted = false; }, get W() { return wanted; }, get st() { return {paused, started, inShop, car: !!car, punch: [...punch], aim: (aimTarget(1.9) || {}).label}; }, get CARS() { return CARS; }, near, get rag() { return NPCS.filter(n => n.rag).length; }, get NPCS() { return NPCS; }, T, AP, setPlayer, eat, inv, player,
 };
 </script>
 </body>
