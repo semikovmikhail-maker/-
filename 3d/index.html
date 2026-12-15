@@ -25,6 +25,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #stars{font:900 30px Impact,sans-serif;color:#ffd23f;letter-spacing:2px;min-height:4px}
 @keyframes blink{from{opacity:1}to{opacity:.35}}
 #stars.on{animation:blink .5s infinite alternate}
+#quest .qbtn{display:inline-block;margin-top:6px;padding:3px 8px;background:#8b1d1d;border:1px solid #c33;border-radius:3px;cursor:pointer;font-size:13px}
+body.touch #nav{top:56px;font-size:14px}
 #money{font:900 32px Impact,'Arial Black',sans-serif;color:#2e7d32;letter-spacing:1px}
 #radar{position:fixed;left:18px;bottom:18px;width:170px;height:170px;pointer-events:none}
 #help{position:fixed;top:14px;left:14px;max-width:380px;background:rgba(0,0,0,.78);padding:10px 14px;font-size:16px;line-height:1.35;border-radius:3px;display:none}
@@ -91,7 +93,8 @@ body.touch #speed{right:auto;left:50%;bottom:auto;top:110px;transform:translateX
   <canvas id="radar" width="340" height="340"></canvas>
   <div id="topr" class="o"><div id="weap"><img src="ui/handR.png"></div><div id="stat"><div id="clock">08:00</div><div id="hpw"><div id="hpf"></div></div><div id="money">₽00000150</div><div id="ammo"></div><div id="stars"></div></div></div>
   <div id="help"></div>
-  <div id="quest" class="o" style="position:fixed;left:14px;top:64px;max-width:330px;background:rgba(0,0,0,.6);padding:8px 12px;font-size:15px;display:none;text-shadow:none"></div>
+  <div id="nav" class="o" style="position:fixed;left:50%;top:10px;transform:translateX(-50%);text-align:center;font:bold 17px Arial;color:#ffd23f;display:none"></div>
+  <div id="quest" class="o" style="pointer-events:auto;position:fixed;left:14px;top:64px;max-width:330px;background:rgba(0,0,0,.6);padding:8px 12px;font-size:15px;display:none;text-shadow:none"></div>
   <div id="sub" class="o"></div>
   <div id="msg" class="o"></div>
   <div id="zone" class="o"></div>
@@ -819,7 +822,7 @@ function buildPropsFromMap() {
     else if (img === 'militia') smallHouse(x, z, 6, 4.5, 3.4, 0xdfe6ee, 'МИЛИЦИЯ', null);
     else if (img === 'depot') smallHouse(x, z, 8, 5, 4, 0x9a9a92, 'АВТОПАРК', null);
     else if (img === 'kassa') smallHouse(x, z, 2.4, 2.2, 2.8, 0xc8a070, 'КАССА', 'Касса — билеты на поезд', openTrain);
-    else if (img === 'taxiStand') { addBox([x, 1.4, z], [0.08, 2.8, 0.08], cmat(0x666666)); const g = grp(x, z, faceOpen(x, z)); signQuad(g, 'ТАКСИ', '#e8c020', '#111', 1.2, 0.45, [0, 2.7, 0.06], 'bold 44px Arial'); }
+    else if (img === 'taxiStand') { addBox([x, 1.4, z], [0.08, 2.8, 0.08], cmat(0x666666)); const g = grp(x, z, faceOpen(x, z)); signQuad(g, 'ТАКСИ', '#e8c020', '#111', 1.2, 0.45, [0, 2.7, 0.06], 'bold 44px Arial'); useBody([x, 1.4, z], [1.4, 2.8, 1.4], 'Работа таксистом (нужна своя машина)', taxiUse); }
     else if (img === 'train') { trainAt(x, z); useBody([x + 10, 2, z], [40, 4, 3.6], 'Поезд — купить билет', openTrain); }
     else if (img === 'cypress') cypress(x, z);
     else if (img === 'umbrella') beachUmbrella(x, z);
@@ -1337,7 +1340,7 @@ function spawnGop(i) {
   const s = GOP_SPAWN[i], g = new Npc('gop', GOP_LOOKS[i % 4], s[0] * T, s[1] * T, GOP_NAMES[i % GOP_NAMES.length], GOP_LINES);
   g.radius = 8; g.spawnI = i; g.label = 'Поговорить: ' + g.name; return g;
 }
-function respawnGop(g) { scene.remove(g.obj); NPCS.splice(NPCS.indexOf(g), 1); setTimeout(() => spawnGop(g.spawnI), 25000); }
+function respawnGop(g) { if (g.debtor) return removeNpc(g); scene.remove(g.obj); NPCS.splice(NPCS.indexOf(g), 1); setTimeout(() => spawnGop(g.spawnI), 25000); }
 const PED_LOOKS = {
   'Женщина в шарфе': () => ({top: [0x8c3a3a, 0x3a5a8c, 0x6a4a7a][Math.random() * 3 | 0], bottom: 0x2a2a33, skirt: 0x2a2a33, hair: 0x5a3a1a, longHair: true, beanie: 0xd9b84a}),
   'Девушка в шапке': () => ({top: 0xd9d4c8, bottom: 0x334a7a, hair: 0x8c5a2e, longHair: true, beanie: [0xc0392b, 0x2a6ad9][Math.random() * 2 | 0]}),
@@ -1372,9 +1375,9 @@ function spawnPeople() {
     } else if (e.img === 'domino') {
       addBox([x, 0.4, z], [1.2, 0.8, 0.9], cmat(0x6a4a2a)); addBox([x, 0.82, z], [1.0, 0.03, 0.7], cmat(0xe6e0cc), {collide: false});
       for (const [dx, dz, ry] of [[0, -0.85, 0], [0, 0.85, Math.PI]]) { const g = new Npc('civ', {top: 0x5a5a4a, bottom: 0x333333, cap: 0x333333, hair: 0x888888, mustache: 0x999999, sit: true}, x + dx, z + dz, 'Дед Семёныч', ['Рыба!', 'Не мешай, сынок, тут игра серьёзная.', 'Ты чей будешь? С какого двора?']); g.state = 'sit'; g.obj.rotation.y = ry; g.label = 'Доминошники'; }
-    } else if (e.img === 'master') { const g = new Npc('civ', {top: 0x2a4a7a, bottom: 0x2a2a33, cap: 0x2a4a7a}, x, z, 'Начальник автопарка', ['Водители нужны! Но автобусы пока на ремонте. Заходи позже.']); g.state = 'stand'; g.label = 'Начальник автопарка'; }
-    else if (e.img === 'cop0') { const g = new Npc('civ', COP_LOOK, x, z, 'Капитан Громов', ['Хочешь в милицию? Подрасти сначала, боец!', 'Хулиганов на районе развелось... Ловим.']); g.state = 'stand'; g.label = 'Поговорить с капитаном Громовым'; }
-    else if (e.img === 'boss') { const g = new Npc('civ', {top: 0x1a1a1a, bottom: 0x1a1a1a, bald: true, mustache: 0x1a1a1a}, x, z, 'Бригадир Шрам', ['Ты кто такой? Работы для тебя нет. Пока.', 'Иди, малой, не мешай взрослым дядям.']); g.state = 'stand'; g.label = 'Поговорить с Бригадиром Шрамом'; }
+    } else if (e.img === 'master') { const g = new Npc('civ', {top: 0x2a4a7a, bottom: 0x2a2a33, cap: 0x2a4a7a}, x, z, 'Начальник автопарка', []); g.state = 'stand'; g.label = 'Работа водителем автобуса'; g.useFn = busUse; }
+    else if (e.img === 'cop0') { const g = new Npc('civ', COP_LOOK, x, z, 'Капитан Громов', []); g.state = 'stand'; g.label = 'Работа в милиции (капитан Громов)'; g.useFn = copJobUse; }
+    else if (e.img === 'boss') { const g = new Npc('civ', {top: 0x1a1a1a, bottom: 0x1a1a1a, bald: true, mustache: 0x1a1a1a}, x, z, 'Бригадир Шрам', []); g.state = 'stand'; g.label = 'Бригадир Шрам (мафия) — работа'; g.useFn = mafiaUse; }
     else if (e.kind === 'cat') spawnCat(x, z);
   }
 }
@@ -1403,6 +1406,7 @@ const CARS = [];
 const SPECS = {
   zhiguli: {L: 4.1, W: 1.62, wf: -1.25, wr: 1.2, r: 0.32, hood: 0.9, trunk: 0.9, nose: 0.64, cw: 1.44, cab: [[-0.78, 0.88], [-0.24, 1.38], [0.9, 1.39], [1.28, 0.88]], bp: 0.3, lights: 'zhiguli'},
   volga: {L: 4.75, W: 1.8, wf: -1.45, wr: 1.42, r: 0.34, hood: 0.93, trunk: 0.95, nose: 0.66, cw: 1.6, cab: [[-0.95, 0.9], [-0.35, 1.46], [1.0, 1.47], [1.5, 0.92]], bp: 0.3, lights: 'volga'},
+  bus: {L: 7.6, W: 2.4, wf: -2.6, wr: 2.4, r: 0.45, hood: 1.15, trunk: 1.15, nose: 0.9, cw: 2.36, cab: [[-3.75, 1.15], [-3.55, 2.85], [3.7, 2.85], [3.8, 1.15]], bp: -1.2, lights: 'bus'},
   zapor: {L: 3.75, W: 1.56, wf: -1.15, wr: 1.1, r: 0.3, hood: 0.8, trunk: 0.86, nose: 0.56, cw: 1.42, cab: [[-0.8, 0.8], [-0.3, 1.38], [0.8, 1.4], [1.35, 0.85]], bp: 0.25, lights: 'zapor'},
 };
 function buildCar(model, color) {
@@ -1466,6 +1470,7 @@ function buildCar(model, color) {
   const lamp = (x, y, r, z) => { const a = cyl(r * 1.2, r * 1.2, 0.04, [x, y, z], chrome, g, 14); a.rotation.x = Math.PI / 2; const b = cyl(r, r, 0.045, [x, y, z - 0.003], head, g, 14); b.rotation.x = Math.PI / 2; };
   if (S.lights === 'zhiguli') for (const s of [-1, 1]) { lamp(s * W * 0.29, ly, 0.062, fz); lamp(s * (W * 0.29 + 0.17), ly, 0.062, fz); boxM(g, [0.12, 0.05, 0.03], [s * W * 0.38, 0.55, fz - 0.06], amber); }
   if (S.lights === 'volga') { for (const s of [-1, 1]) { lamp(s * W * 0.37, ly, 0.085, fz); boxM(g, [0.1, 0.05, 0.03], [s * W * 0.24, ly - 0.08, fz], amber); } cyl(0.03, 0.03, 0.06, [0, S.hood + 0.02, -hl + 0.35], chrome, g, 8); }
+  if (S.lights === 'bus') { for (const s of [-1, 1]) lamp(s * W * 0.36, ly, 0.09, fz); for (let z = -2.4; z < 3.6; z += 1.2) for (const s of [-1, 1]) { const pp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.7, 0.1), paint); pp.position.set(s * (cw / 2 - 0.03), 2.0, z); g.add(pp); } boxM(g, [cw - 0.3, 0.35, 0.03], [0, 2.6, -hl - 0.02], new THREE.MeshLambertMaterial({map: textTex('№5 ДВОР — ВОКЗАЛ', '#111', '#ffb020', 256, 40, 'bold 26px Arial')})); }
   if (S.lights === 'zapor') for (const s of [-1, 1]) { lamp(s * W * 0.34, ly + 0.05, 0.058, fz + 0.04); boxM(g, [0.1, 0.14, 0.35], [s * (W / 2 + 0.05), S.trunk - 0.12, S.wr - 0.55], black); }
   for (const s of [-1, 1]) { boxM(g, [0.24, 0.12, 0.03], [s * W * 0.36, S.trunk - 0.2, hl + 0.03], tail); boxM(g, [0.08, 0.12, 0.031], [s * W * 0.24, S.trunk - 0.2, hl + 0.03], amber); }
   const pm = new THREE.MeshLambertMaterial({map: plateTex});
@@ -1510,7 +1515,7 @@ class Car {
     if (thr > 0) this.speed += (this.speed < 0 ? 14 : 7) * dt * thr;
     else if (thr < 0) this.speed += (this.speed > 0 ? 14 : 4) * dt * thr;
     else this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 4 * dt);
-    this.speed = clamp(this.speed, -5, 16);
+    this.speed = clamp(this.speed, -5, this.maxV || 16);
     this.steerV += (st - this.steerV) * Math.min(1, dt * 5);
     this.obj.rotation.y += this.steerV * dt * 1.6 * clamp(this.speed / 6, -1, 1);
     const a = this.obj.rotation.y, before = this.speed;
@@ -1568,6 +1573,7 @@ function playerDamage(n) {
 }
 function setWanted(msg) {
   if (!onStreet()) return;
+  if (onDuty) { say('Капитан Громов', 'Ты что творишь?! Сдавай удостоверение!', 3); onDuty = false; JB = null; clearNav(); updateQuest(); }
   if (!wanted) { wanted = true; showMsg('★ РОЗЫСК ★\n' + msg, 2.5); }
   wantedT = 0; updateHud();
 }
@@ -1604,8 +1610,11 @@ function carUse(c) {
   say('', 'Чужая машина. Заперта.');
 }
 function doUse() {
+  if (lathe) return hitLathe();
+  if (fishing) return fishPress();
   if (car) return exitCar();
-  const t = aimTarget(); if (t) t.use();
+  const t = aimTarget(); if (t) return t.use();
+  if (canFish()) startFish();
 }
 const punch = [1, 1], punchHit = [true, true]; let punchNext = 0, eatT = 0, eatItem = '', gunCd = 0, gunKick = 0;
 function attack(h = -1) { if (weapon === 'gun' && hasGun) shoot(); else startPunch(h); }
@@ -1673,6 +1682,7 @@ addEventListener('keydown', e => {
   if (uiOpen()) return;
   if (e.code === 'KeyE') doUse();
   else if (e.code === 'KeyQ') switchWeapon();
+  else if (e.code === 'KeyJ') { if (JB) jobQuit(); }
   else if (e.code === 'KeyF' || e.code === 'F5') { e.preventDefault(); saveGame(true); }
   else if (/^Digit[1-7]$/.test(e.code)) eat(+e.code.slice(5) - 1);
   else if (e.code === 'Space') input.jump = true;
@@ -1686,7 +1696,7 @@ canvas.addEventListener('mousedown', e => {
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 function lockPtr() { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && started && !paused && !inShop && !IS_TOUCH) setPause(true); });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !uiOpen() && !IS_TOUCH) setPause(true); });
 addEventListener('mousemove', e => {
   if (document.pointerLockElement !== canvas || uiOpen() || car) return;
   player.yaw -= e.movementX * 0.0025; player.pitch = clamp(player.pitch - e.movementY * 0.0025, -1.4, 1.4);
@@ -1751,6 +1761,12 @@ function drawHands(now) {
   const moving = Math.hypot(player.vx, player.vz) > 0.5;
   const bx = Math.cos(player.bob) * 2.5 * (moving ? 1 : 0.2), by = Math.abs(Math.sin(player.bob)) * 3 * (moving ? 1 : 0.2) + Math.sin(now / 600);
   const hv = $('hv');
+  if (fishing) {
+    $('hl').style.display = $('hr').style.display = 'none'; $('hg').style.display = 'none'; hv.style.display = '';
+    if (!hv.src.endsWith('v_rod.png')) hv.src = 'ui/v_rod.png';
+    const sh = fishing.phase === 'bite' ? Math.sin(now / 25) * 3 : 0, w = hv.naturalWidth * s, h = hv.naturalHeight * s;
+    place(hv, W / 2 - w / 2 + 40 * s + sh * s, H - h + 20 * s + (fishing.phase === 'bite' ? 4 : Math.sin(now / 400) * 1.5) * s, w, h); return;
+  }
   if (eatT > 0 && VIEWS[eatItem]) {
     $('hl').style.display = $('hr').style.display = 'none'; hv.style.display = '';
     const im = viewImgs[eatItem]; if (hv.src !== im.src) hv.src = im.src;
@@ -1802,6 +1818,7 @@ function drawRadar() {
   for (const k of pickups) { c.fillStyle = '#ffffff'; c.fillRect(k.g.position.x - 1.5, k.g.position.z - 1.5, 3, 3); }
   const my = CARS[0]; if (my && car !== my) { c.fillStyle = '#4ea3ff'; c.fillRect(my.pos.x - 2, my.pos.z - 2, 4, 4); }
   c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(35 * T, 12.5 * T, 2.4, 0, 7); c.fill();   // магазин
+  if (NAV) { c.fillStyle = '#ff00ff'; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); c.arc(NAV.x, NAV.z, 4, 0, 7); c.fill(); c.stroke(); }
   c.restore();
   c.save(); c.translate(cx, cy); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3;
   c.beginPath(); c.moveTo(0, -11); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath(); c.stroke(); c.fill(); c.restore();
@@ -1881,7 +1898,7 @@ function saveGame(show) {
   if (!started) return;
   const my = CARS[0];
   localStorage.setItem('dvor3d_save', JSON.stringify({money, hp: player.hp, inv, where, time: timeOfDay, fridge: fridgeFound,
-    pos: [player.pos.x, player.pos.z, player.yaw], car: [my.pos.x, my.pos.z, my.obj.rotation.y], gun: hasGun, ammo, job: {shift: JOB.shift, done: JOB.done}, owned: CARS.map((c, i) => c.owned ? i : -1).filter(i => i >= 0)}));
+    pos: [player.pos.x, player.pos.z, player.yaw], car: [my.pos.x, my.pos.z, my.obj.rotation.y], rod: hasRod, fish: fishBag, gun: hasGun, ammo, job: {shift: JOB.shift, done: JOB.done}, owned: CARS.map((c, i) => c.owned ? i : -1).filter(i => i >= 0)}));
   if (show) showMsg('Игра сохранена', 1.5);
 }
 function loadGame() {
@@ -1891,7 +1908,7 @@ function loadGame() {
   where = d.where || 'home'; timeOfDay = d.time ?? 0.36; fridgeFound = !!d.fridge;
   if (d.pos) setPlayer(d.pos[0], d.pos[1], d.pos[2]); else homeSpawn();
   if (d.car) { CARS[0].pos.set(d.car[0], 0, d.car[1]); CARS[0].obj.rotation.y = d.car[2]; }
-  hasGun = !!d.gun; ammo = d.ammo | 0; weapon = 'fists';
+  hasGun = !!d.gun; ammo = d.ammo | 0; weapon = 'fists'; hasRod = !!d.rod; fishBag = d.fish || {};
   if (d.job) { JOB.shift = !!d.job.shift; JOB.done = d.job.done | 0; } updateQuest();
   for (const i of d.owned || []) if (CARS[i]) { CARS[i].owned = true; CARS[i].sale = false; CARS[i].label = `Сесть в «${CARS[i].name}»`; }
   if (where === 'street') lastZone = '';
@@ -1961,7 +1978,7 @@ function frame(now) {
       n.obj.visible = d < (IS_TOUCH ? 70 : 95);
       if (d < 110 || (n.kind === 'cop' && wanted)) n.update(dt);
     }
-    updateCats(dt); updateDrops(dt); updateFactory(dt); if (lathe) updLathe(dt);
+    updateCats(dt); updateDrops(dt); updateFactory(dt); if (lathe) updLathe(dt); jobsUpd(dt);
     if (gunCd > 0) gunCd -= dt; gunKick = Math.max(0, gunKick - dt * 6);
     for (const k of [...pickups]) {
       k.g.rotation.y += dt * 2;
@@ -2001,7 +2018,7 @@ function frame(now) {
   hintT -= dt;
   if (hintT <= 0) {
     hintT = 0.15; let h = '';
-    if (started && !uiOpen()) { if (car) h = (IS_TOUCH ? '[E]' : '[E]') + ' Выйти из машины'; else { const t = aimTarget(); if (t) h = '[E] ' + t.label; } }
+    if (started && !uiOpen()) { if (fishing) h = fishing.phase === 'bite' ? '❗ [E] ПОДСЕЧЬ!' : '🎣 Ждём поклёвку...'; else if (car) h = '[E] Выйти из машины'; else { const t = aimTarget(); if (t) h = '[E] ' + t.label; else if (canFish()) h = '[E] Закинуть удочку 🎣'; } }
     if (h !== hintCache) { hintCache = h; $('help').textContent = h; $('help').style.display = h ? 'block' : 'none'; }
   }
   if (subT > 0 && (subT -= dt) <= 0) $('sub').textContent = '';
@@ -2073,9 +2090,19 @@ function jobDone(pay, txt) {
   updateHud(); updateQuest();
 }
 function updateQuest() {
-  const q = $('quest');
-  if (JOB.shift) { q.innerHTML = `<b>Смена на заводе (${JOB.done}/${JOB.need})</b><br>${carry ? 'Неси ящик на склад (справа)' : 'Ящики с конвейера на склад · детали на станке'}`; q.style.display = 'block'; }
-  else q.style.display = 'none';
+  const q = $('quest'); let h = '';
+  if (JOB.shift) h += `<b>Смена на заводе (${JOB.done}/${JOB.need})</b><br>${carry ? 'Неси ящик на склад (справа)' : 'Ящики с конвейера на склад · детали на станке'}`;
+  if (JB) {
+    let t = '';
+    if (JB.type === 'taxi') t = `<b>🚕 Такси</b><br>Поездок: ${JB.count} · заработано ${JB.earn} ₽<br>${JB.step === 'drive' ? 'Вези пассажира' : 'Едь за пассажиром'}`;
+    else if (JB.type === 'bus') t = `<b>🚌 Водитель автобуса</b><br>Кругов: ${JB.laps} · заработано ${JB.earn} ₽`;
+    else if (JB.type === 'cop') t = `<b>👮 Милиция</b><br>Задержано: ${JB.calls} · заработано ${JB.earn} ₽`;
+    else if (JB.type === 'mafia') t = JB.task === 'deliver' ? `<b>📦 Посылка для Шрама</b><br>Осталось: ${Math.ceil(JB.t)} с` : '<b>💰 Выбить долг из Жоры</b>';
+    h += (h ? '<br><br>' : '') + t + `<br><span class="qbtn" id="qquit">${IS_TOUCH ? 'Закончить работу' : 'J — закончить работу'}</span>`;
+  }
+  const ft = fishTotal(); if (ft.n) h += (h ? '<br><br>' : '') + `<b>🎣 Улов: ${ft.n} шт. (${ft.sum} ₽)</b><br>Продай Деду Рыбаку`;
+  q.innerHTML = h; q.style.display = h ? 'block' : 'none';
+  const qq = $('qquit'); if (qq) { qq.onclick = jobQuit; qq.ontouchstart = e => { e.preventDefault(); jobQuit(); }; }
 }
 function openLathe() {
   if (!JOB.shift) return noShift();
@@ -2165,13 +2192,14 @@ async function buildCities() {
     m.base = id === 'primorsk' ? 'F_sand' : 'F_snow'; m.ext = 30;
     MAP = m; CO.x = CITY_OFF[id][0]; CO.z = CITY_OFF[id][1];
     ROOT = new THREE.Group(); ROOT.position.set(CO.x, 0, CO.z); world.add(ROOT);
+    CITYMAP[id] = {map: m, ox: CO.x, oz: CO.z};
     buildCity(); buildPropsFromMap();
     if (id === 'primorsk') {   // море до горизонта
       const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 500), new THREE.MeshPhongMaterial({color: 0x2f6a9a, shininess: 90, specular: 0x8ab0d0, transparent: true, opacity: 0.92}));
       sea.rotation.x = -Math.PI / 2; sea.position.set(m.w * T / 2, 0.035, 26 * T + 250); ROOT.add(sea);
       for (let i = 0; i < 3; i++) addBox([10 + i * 30, 0.4, 25.6 * T], [6, 0.8, 1.2], cmat(0x8a8a82), {collide: false});
     }
-    for (const e of m.ents) if (e.img === 'rybak') { const n = new Npc('civ', {top: 0x4a5a3a, bottom: 0x2a2a33, cap: 0x5a5a3a, mustache: 0xaaaaaa, hair: 0xaaaaaa}, CO.x + e.x * T, CO.z + e.y * T, 'Дед Рыбак', ['Клюёт сегодня плохо...', 'Удочку не продам, сам рыбачу!', 'Вот в молодости я сома вытащил — во какого!']); n.state = 'stand'; n.label = 'Поговорить с Дедом Рыбаком'; }
+    for (const e of m.ents) if (e.img === 'rybak') { const n = new Npc('civ', {top: 0x4a5a3a, bottom: 0x2a2a33, cap: 0x5a5a3a, mustache: 0xaaaaaa, hair: 0xaaaaaa}, CO.x + e.x * T, CO.z + e.y * T, 'Дед Рыбак', []); n.state = 'stand'; n.label = 'Дед Рыбак: удочка (60 ₽) и продажа улова'; n.useFn = rybakUse; }
     cityPeople(id, id === 'primorsk' ? [[5, 7], [39, 7], [16, 9], [28, 9], [5, 14.5], [39, 14.5], [20, 14.5], [10, 21], [30, 22], [20, 23], [12, 19], [34, 19]]
       : [[5, 9.5], [36, 9.5], [19.5, 11], [19.5, 31], [5, 21.5], [36, 21.5], [19.5, 21.5], [28, 24], [10, 29], [30, 30], [5, 6.5], [36, 6.5]]);
     if (id === 'snezh') useBody([29 * T, 1, 28 * T], [10 * T, 2, 6 * T], 'Каток', () => say('', 'Каток! Лёд скользкий — смотри не упади.'));
@@ -2249,11 +2277,188 @@ async function buildCities() {
   buildMapImage('factory');
   MAP = HOME; CO.x = CO.z = 0; ROOT = world;
 }
-const CONV = [], CHUCKS = [];
+const CONV = [], CHUCKS = [], CITYMAP = {};
 function updateFactory(dt) {
   if (where !== 'factory') return;
   for (const b of CONV) { b.position.x += dt * 0.6; if (b.position.x > FO[0] + 3.2 * T + 2.5) b.position.x -= 5.6; }
   for (const c of CHUCKS) c.rotation.x += dt * 25;
+}
+
+// ============================================================ работы: такси, автобус, милиция, мафия, рыбалка
+let JB = null, onDuty = false, hasRod = false, fishBag = {}, fishing = null;
+const SPOTS = [{n: 'Наш двор', x: 28, y: 14}, {n: 'Магазин «Продукты»', x: 32.6, y: 12.5}, {n: 'Завод', x: 55, y: 8.7}, {n: 'Хрущёвки', x: 106.5, y: 20}, {n: 'Рынок', x: 100, y: 56}, {n: 'Вокзал', x: 104, y: 84.6},
+  {n: 'Школа №5', x: 72, y: 46.6}, {n: 'Частный сектор', x: 16, y: 56}, {n: 'Авторынок', x: 36, y: 26}, {n: 'Гаражи', x: 15, y: 24}, {n: 'Склады', x: 79, y: 26.4}, {n: 'Киоск «Газеты»', x: 108.6, y: 16.6}];
+const BUS_STOPS = [{x: 30.6, y: 25, name: 'Наш двор'}, {x: 58, y: 6.6, name: 'Завод'}, {x: 86.6, y: 25, name: 'Хрущёвки'}, {x: 72, y: 44.6, name: 'Школа №5'}, {x: 45, y: 44.6, name: 'Частный сектор'}];
+const JOB_STOPS = [4, 0, 1, 2, 3];
+const FISH = [{n: 'Карась', p: 20, w: 42}, {n: 'Окунь', p: 35, w: 30}, {n: 'Щука', p: 80, w: 14}, {n: 'Сом', p: 160, w: 6}, {n: 'Золотая рыбка', p: 400, w: 1.5}, {n: 'Старый ботинок', p: 0, w: 6}];
+const pick = a => a[Math.random() * a.length | 0];
+function pickSpot(far, from) { const c = SPOTS.filter(s => !from || Math.hypot(s.x - from.x, s.y - from.y) > far); return pick(c.length ? c : SPOTS); }
+// --- навигатор: столб-метка + стрелка + точка на радаре
+let NAV = null;
+const navBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 40, 20, 1, true), new THREE.MeshBasicMaterial({color: 0xffd23f, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, fog: false}));
+navBeam.visible = false; scene.add(navBeam);
+function setNav(x, z, text, npc) { NAV = {x, z, text, npc}; navBeam.visible = true; }
+function clearNav() { NAV = null; navBeam.visible = false; $('nav').style.display = 'none'; }
+function updateNav() {
+  if (!NAV) return;
+  if (NAV.npc) { NAV.x = NAV.npc.pos.x; NAV.z = NAV.npc.pos.z; }
+  navBeam.position.set(NAV.x, 20, NAV.z); navBeam.material.opacity = 0.2 + Math.sin(performance.now() / 300) * 0.08;
+  const p = car ? car.pos : player.pos, yaw = car ? car.obj.rotation.y : player.yaw;
+  const dx = NAV.x - p.x, dz = NAV.z - p.z, d = Math.hypot(dx, dz);
+  const a = Math.atan2(-dx, -dz) - yaw;
+  const el = $('nav'); el.style.display = where === 'street' ? 'block' : 'none';
+  el.innerHTML = `<span style="display:inline-block;transform:rotate(${-a}rad);font-size:30px">⬆</span><br>${NAV.text}<br><small>${Math.round(d)} м</small>`;
+}
+function jobQuit() {
+  if (!JB) return;
+  if (JB.type === 'bus' && JB.bus) { if (car === JB.bus) exitCar(); scene.remove(JB.bus.obj); CARS.splice(CARS.indexOf(JB.bus), 1); }
+  if (JB.type === 'taxi') { if (JB.fare) removeNpc(JB.fare); if (JB.sign) JB.sign.parent && JB.sign.parent.remove(JB.sign); }
+  if (JB.type === 'cop') onDuty = false;
+  if (JB.type === 'mafia' && JB.debtor && JB.debtor.state !== 'down') removeNpc(JB.debtor);
+  say('', 'Работа закончена. Заработано: ' + (JB.earn || 0) + ' ₽', 2.5);
+  JB = null; clearNav(); updateQuest(); updateHud();
+}
+function removeNpc(n) { scene.remove(n.obj); const i = NPCS.indexOf(n); if (i >= 0) NPCS.splice(i, 1); }
+function busy(who) { if (JB) { say(who, 'Сначала закончи текущую работу (клавиша J).', 2.5); return true; } return false; }
+// --- такси
+function taxiUse() {
+  if (JB && JB.type === 'taxi') return jobQuit();
+  if (busy('Диспетчер')) return;
+  if (!CARS.some(c => c.owned && c.model !== 'bus')) return say('Диспетчер', 'Таксист без машины? Купи тачку у Гриши на авторынке — и приходи.', 3.5);
+  JB = {type: 'taxi', step: 'pick', earn: 0, count: 0};
+  say('Диспетчер', 'Работаешь в такси! Садись в свою машину и едь за пассажиром — он под жёлтым столбом. Остановись рядом, он сам сядет.', 5);
+  taxiNext(); updateQuest();
+}
+function taxiNext() {
+  if (!JB || JB.type !== 'taxi') return;
+  const sp = pickSpot(0), lk = (PED_LOOKS[pick(Object.keys(PED_LOOKS))])();
+  const f = new Npc('ped', lk, sp.x * T, sp.y * T, 'Пассажир', ['Я жду такси! Подъезжай на машине.']); f.state = 'stand'; f.label = 'Пассажир такси (подъедь на машине)';
+  JB.fare = f; JB.from = sp; JB.step = 'pick'; setNav(f.pos.x, f.pos.z, '🚕 Пассажир: ' + sp.n); updateQuest();
+}
+function taxiUpd() {
+  if (!car || car.model === 'bus') return;
+  if (!JB.sign) { JB.sign = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.25), new THREE.MeshLambertMaterial({map: textTex('ТАКСИ', '#e8c020', '#111', 128, 48, 'bold 30px Arial'), emissive: 0x332200})); JB.sign.position.set(0, car.S.cab[1][1] + 0.13, (car.S.cab[1][0] + car.S.cab[2][0]) / 2); car.obj.add(JB.sign); }
+  if (JB.step === 'pick') {
+    const f = JB.fare; if (!f || f.state === 'down') { if (f) removeNpc(f); return taxiNext(); }
+    if (Math.hypot(f.pos.x - car.pos.x, f.pos.z - car.pos.z) < 5 && Math.abs(car.speed) < 1.5) {
+      removeNpc(f); JB.fare = null; JB.dest = pickSpot(25, JB.from); JB.step = 'drive'; sfx('door');
+      say('Пассажир', pick(['Шеф, до «', 'Мне до «', 'Подбросишь до «']) + JB.dest.n + '»? Только быстро!', 3);
+      setNav(JB.dest.x * T, JB.dest.y * T, '🚕 Отвезти: ' + JB.dest.n); updateQuest();
+    }
+  } else if (JB.step === 'drive') {
+    if (Math.hypot(JB.dest.x * T - car.pos.x, JB.dest.y * T - car.pos.z) < 9 && Math.abs(car.speed) < 1.5) {
+      const pay = Math.round(35 + Math.hypot(JB.dest.x - JB.from.x, JB.dest.y - JB.from.y) * 2.4);
+      money += pay; JB.earn += pay; JB.count++; sfx('coin'); say('Пассажир', `Приехали! Держи ${pay} ₽, спасибо!`, 3);
+      JB.step = 'wait'; clearNav(); updateHud(); updateQuest(); setTimeout(taxiNext, 2500);
+    }
+  }
+}
+// --- водитель автобуса
+function busUse() {
+  if (JB && JB.type === 'bus') return jobQuit();
+  if (busy('Начальник автопарка')) return;
+  if (car) return say('Начальник автопарка', 'Выйди из своей машины, автобус дам.', 2);
+  const b = new Car('bus', 0xe8b818, 'Автобус', true, 28 * T, 44.6 * T, Math.PI / 2); b.maxV = 12;
+  JB = {type: 'bus', bus: b, stop: 0, wait: 0, earn: 0, laps: 0}; enterCar(b);
+  say('Начальник автопарка', 'Вот твой автобус! Едь к остановкам по стрелке. На остановке тормози — пассажиры заходят.', 5);
+  busNav(); updateQuest();
+}
+function busNav() { const st = BUS_STOPS[JOB_STOPS[JB.stop]]; setNav(st.x * T, st.y * T, '🚌 Остановка «' + st.name + '»'); }
+function busUpd(dt) {
+  if (car !== JB.bus) return;
+  const st = BUS_STOPS[JOB_STOPS[JB.stop]];
+  if (Math.hypot(st.x * T - car.pos.x, st.y * T - car.pos.z) < 10 && Math.abs(car.speed) < 1) {
+    JB.wait += dt;
+    if (JB.wait > 1.6) {
+      JB.wait = 0; const pay = 20 + (Math.random() * 20 | 0); money += pay; JB.earn += pay; sfx('coin'); say('', `🚌 Пассажиры зашли на «${st.name}»: +${pay} ₽`, 2);
+      JB.stop++; if (JB.stop >= JOB_STOPS.length) { JB.stop = 0; JB.laps++; money += 100; JB.earn += 100; showMsg('Круг пройден!\nПремия +100 ₽', 2.5); }
+      updateHud(); busNav(); updateQuest();
+    }
+  } else JB.wait = 0;
+}
+// --- милиция
+function copJobUse() {
+  if (onDuty) return jobQuit();
+  if (busy('Капитан Громов')) return;
+  onDuty = true; wanted = false;
+  if (!hasGun) { hasGun = true; ammo = 24; } else ammo = Math.max(ammo, 24);
+  weapon = 'gun'; JB = {type: 'cop', calls: 0, earn: 0};
+  say('Капитан Громов', 'Заступаешь на смену! Держи табельный пистолет. Принимай вызовы по рации и задерживай хулиганов. Мирных не трогать!', 6);
+  updateHud(); updateQuest(); setTimeout(copCall, 1500);
+}
+function copCall() {
+  if (!JB || JB.type !== 'cop') return;
+  const c = NPCS.filter(n => n.kind === 'gop' && n.state !== 'down' && !n.debtor);
+  if (!c.length) return setTimeout(copCall, 5000);
+  const g = pick(c); JB.target = g; setNav(g.pos.x, g.pos.z, '🚨 ' + g.name, g);
+  say('📻 Рация', `Вызов: хулиганит ${g.name}, район «${districtName(g.pos.x / T, g.pos.z / T)}». Задержать!`, 4); updateQuest();
+}
+function copUpd() {
+  const g = JB.target; if (!g) return;
+  if (g.state === 'down' || !NPCS.includes(g)) {
+    if (g.state === 'down') { money += 80; JB.earn += 80; JB.calls++; sfx('coin'); say('📻 Рация', `${g.name} задержан! Премия 80 ₽.`, 3); updateHud(); }
+    JB.target = null; clearNav(); updateQuest(); setTimeout(copCall, 3000);
+  }
+}
+// --- мафия
+function mafiaUse() {
+  if (onDuty) return say('Бригадир Шрам', 'Мент?! Вали отсюда, пока цел.', 2.5);
+  if (JB && JB.type !== 'mafia') return say('Бригадир Шрам', 'Ты занят. Закончи свою работу (J) — тогда поговорим.', 3);
+  if (JB) return say('Бригадир Шрам', JB.task === 'deliver' ? 'Чего встал? Посылка сама себя не доставит!' : 'Жора всё ещё ходит с моими деньгами. Разберись.', 3);
+  if (Math.random() < 0.5) {
+    const d = pickSpot(30, {x: 79, y: 26}); JB = {type: 'mafia', task: 'deliver', dest: d, t: 110, earn: 0};
+    setNav(d.x * T, d.y * T, '📦 Посылка: ' + d.n); say('Бригадир Шрам', `Отнеси посылку к «${d.n}». Не открывай! У тебя 110 секунд.`, 4.5);
+    if (Math.random() < 0.35) setTimeout(() => { if (JB && JB.type === 'mafia' && JB.task === 'deliver') setWanted('Милиция получила наводку!'); }, 9000);
+  } else {
+    const sp = pickSpot(25, {x: 79, y: 26});
+    const g = new Npc('gop', {top: 0x5a4a2a, bottom: 0x2a2a2a, cap: 0x2a2a2a, mustache: 0x2a1a10}, sp.x * T + 1, sp.y * T + 1, 'Должник Жора', ['Какие деньги? Не знаю никакого Шрама!', 'Отвали, малой!']);
+    g.debtor = true; g.hp = 70; g.radius = 5; g.label = 'Должник Жора';
+    JB = {type: 'mafia', task: 'debt', debtor: g, earn: 0}; setNav(g.pos.x, g.pos.z, '💰 Должник Жора', g);
+    say('Бригадир Шрам', `Жора задолжал мне. Найди его у «${sp.n}» и объясни, что долги надо отдавать.`, 4.5);
+  }
+  updateQuest();
+}
+function mafiaUpd(dt) {
+  if (JB.task === 'deliver') {
+    JB.t -= dt; updateQuest();
+    if (JB.t <= 0) { say('Бригадир Шрам', 'Опоздал! Никакой оплаты.', 3); JB = null; clearNav(); updateQuest(); return; }
+    if (where === 'street' && Math.hypot(JB.dest.x * T - player.pos.x, JB.dest.y * T - player.pos.z) < 6) { money += 180; sfx('coin'); say('', '📦 Посылка доставлена. Человек в шляпе молча отдал 180 ₽.', 3.5); JB = null; clearNav(); updateHud(); updateQuest(); }
+  } else if (JB.task === 'debt' && JB.debtor.state === 'down') { money += 220; sfx('coin'); say('Бригадир Шрам', 'Жора всё понял и отдал долг. Твоя доля — 220 ₽.', 3.5); JB = null; clearNav(); updateHud(); updateQuest(); }
+}
+// --- рыбалка
+function fishTotal() { let n = 0, sum = 0; for (const k in fishBag) { const f = FISH.find(z => z.n === k); n += fishBag[k]; sum += (f ? f.p : 0) * fishBag[k]; } return {n, sum}; }
+function rybakUse() {
+  if (!hasRod) { if (money < 60) return say('Дед Рыбак', 'Удочка стоит 60 ₽, внучок. Накопи.', 2.5); money -= 60; hasRod = true; sfx('coin'); updateHud(); say('Дед Рыбак', 'Держи удочку! Встань у воды (или на льду катка), смотри на воду и жми E. Когда клюнет — жми E быстро!', 6); return; }
+  const t = fishTotal(); if (t.n > 0) { money += t.sum; fishBag = {}; sfx('coin'); updateHud(); updateQuest(); say('Дед Рыбак', `Беру весь улов: ${t.n} шт. Держи ${t.sum} ₽!`, 3.5); return; }
+  say('Дед Рыбак', pick(['Лови, лови! Щука тут знатная.', 'Говорят, тут золотую рыбку видели...', 'Рыбалка — это терпение.']), 3);
+}
+function canFish() {
+  if (!hasRod || car || !CITYMAP[where]) return false;
+  const m = CITYMAP[where], f = (x, z) => { const cx = Math.floor((x - m.ox) / T), cz = Math.floor((z - m.oz) / T); return (cx < 0 || cz < 0 || cx >= m.map.w || cz >= m.map.h) ? '' : m.map.floorNames[m.map.floor[cz * m.map.w + cx]]; };
+  const p = player.pos, fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  for (const d of [1.5, 2.5, 3.5]) if (f(p.x + fx * d, p.z + fz * d) === 'F_water') return true;
+  return f(p.x, p.z) === 'F_ice';
+}
+function startFish() { fishing = {phase: 'wait', t: 2 + Math.random() * 5, x: player.pos.x, z: player.pos.z}; sfx('whoosh'); say('', 'Закинул удочку... Ждём поклёвку.', 2); }
+function fishPress() {
+  const f = fishing; if (!f) return;
+  if (f.phase === 'bite') {
+    const tot = FISH.reduce((a, b) => a + b.w, 0); let r = Math.random() * tot, c = FISH[0];
+    for (const z of FISH) { r -= z.w; if (r <= 0) { c = z; break; } }
+    fishBag[c.n] = (fishBag[c.n] || 0) + 1; sfx('coin');
+    showMsg(c.p ? `🐟 Поймал: ${c.n}!\nстоит ${c.p} ₽ — продай Деду Рыбаку` : '🥾 Старый ботинок... Ну хоть не пусто.', 2.5); fishing = null; updateQuest();
+  } else { fishing = null; say('', 'Рано дёрнул! Рыба ушла.', 1.5); }
+}
+function fishUpd(dt) {
+  const f = fishing; if (Math.hypot(player.pos.x - f.x, player.pos.z - f.z) > 0.8) { fishing = null; return; }
+  f.t -= dt;
+  if (f.phase === 'wait' && f.t <= 0) { f.phase = 'bite'; f.t = 1.1; sfx('coin', 0.6); say('', '❗ КЛЮЁТ! Жми E!', 1.2); }
+  else if (f.phase === 'bite' && f.t <= 0) { fishing = null; say('', 'Сорвалась! Попробуй ещё.', 1.5); }
+}
+function jobsUpd(dt) {
+  if (fishing) fishUpd(dt);
+  if (JB) { if (JB.type === 'taxi') taxiUpd(); else if (JB.type === 'bus') busUpd(dt); else if (JB.type === 'mafia') mafiaUpd(dt); else if (JB.type === 'cop') copUpd(); }
+  updateNav();
 }
 
 // ============================================================ сборка мира
@@ -2288,7 +2493,7 @@ requestAnimationFrame(frame);
 // отладка для проверочных скриншотов
 window.__dbg = {
   view(x, z, yaw, pitch = 0, w = 'street') { setPlayer(x * T, z * T, yaw, pitch); where = w; if (car) exitCar(); },
-  home() { homeSpawn(); }, go(w, x, z, yaw = 0, pitch = 0) { where = w; setPlayer(x, z, yaw, pitch); }, FO, CITY_OFF, get JOB() { return JOB; }, get lathe() { return lathe; }, hitLathe, openLathe, travel, get money() { return money; }, wx(m) { wxMode = m; wxCur = m; Object.assign(wxv, WX[m]); if (m === 'snow') snowCover = 1; updateDaylight(); }, time(t) { timeOfDay = t; updateDaylight(); }, drive() { enterCar(CARS[0]); },
+  home() { homeSpawn(); }, get JB() { return JB; }, jobs: {taxiUse, busUse, copJobUse, mafiaUse, rybakUse, jobQuit, canFish, startFish, fishPress}, get fishing() { return fishing; }, setRod() { hasRod = true; }, give$(n) { money += n; updateHud(); }, go(w, x, z, yaw = 0, pitch = 0) { where = w; setPlayer(x, z, yaw, pitch); }, FO, CITY_OFF, get JOB() { return JOB; }, get lathe() { return lathe; }, hitLathe, openLathe, travel, get money() { return money; }, wx(m) { wxMode = m; wxCur = m; Object.assign(wxv, WX[m]); if (m === 'snow') snowCover = 1; updateDaylight(); }, time(t) { timeOfDay = t; updateDaylight(); }, drive() { enterCar(CARS[0]); },
   carView(i, x, z, yaw) { const c = CARS[i]; setPlayer(x, z, yaw, -0.1); where = 'street'; },
   punch() { startPunch(1); }, shoot() { shoot(); }, give() { hasGun = true; ammo = 30; weapon = 'gun'; updateHud(); }, wanted(v) { if (v) setWanted('тест'); else wanted = false; }, get W() { return wanted; }, get st() { return {paused, started, inShop, car: !!car, punch: [...punch], aim: (aimTarget(1.9) || {}).label}; }, get CARS() { return CARS; }, near, get rag() { return NPCS.filter(n => n.rag).length; }, get NPCS() { return NPCS; }, T, AP, setPlayer, eat, inv, player,
 };
